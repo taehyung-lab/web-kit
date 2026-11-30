@@ -134,7 +134,7 @@ registry 항목을 채택하면 함께 설치한 검사 연결 파일을 자기 
 | 준비된 트리·그룹 또는 표시 모양을 고르는 선택 | `List.Choice`(`ChoiceFilter`)    | 화면은 `nodes`, 검색 필드는 허용값 schema                                         |
 | 서버 응답으로 표시와 URL 허용값을 함께 확인   | `List.Choice`(`ChoiceFilter`)    | 검색 필드의 `check`; 화면은 필드 이름과 문구·표시 설정                            |
 
-서버 선택지는 다음 세 자리에 연결한다: api의 선택지 조회(queryOptions) → 검색 선언의 `check`(그 조회와 허용값 계산) → 필터 칸의 선택지(`useChoice` 결과).
+서버 선택지는 두 자리에 연결한다: 검색 선언 필드의 `check`에 api의 선택지 조회(`options: () => queryOptions`)와 허용값 계산(`allowed`, 트리면 `tree`)을 두고, 화면의 `ChoiceFilter`에는 그 필드의 `name`과 문구·표시 설정만 준다. 선택지 표시와 URL 허용값 확인은 같은 조회 결과를 쓴다.
 
 1. feature `api/`에서 선택지 `queryOptions`를 만든다. 요청·응답 변환·query key·취소 signal·캐시 수치는 프로젝트가 소유한다.
 2. feature `search/`의 필드 `check`에 그 query를 주는 `options`, 응답에서 저장 가능한 값을 읽는 `allowed`, 표시 이름과 값을 만드는 `tree`를 연결한다. 상위 필터에 따라 선택지가 달라지면 `parents`에 상위 필드 이름을 적고, query key에도 해당 상위 값을 포함한다.
@@ -154,6 +154,6 @@ registry `choice`는 `/choice`의 `useChoiceBinding`을 쓴다. 이를 쓰는 `C
 
 `Choice`의 단일 선택 해제는 `clearLabel`을 지정했을 때만 제공한다. `placeholder`만으로 해제를 허용하지 않는다. 서버 검색 함수가 다시 만들어져도 진행 중 검색은 유지한다. 검색 범위가 상위 값에 따라 달라지면 `searchKey`에 해당 원시 값 배열을 전달해 이전 검색을 취소하고 다시 조회한다.
 
-즉시 조회와 검색 후 조회는 검색 선언의 gated 값 하나로 갈린다. 두 방식 모두 같은 useList와 registry list를 쓴다. 화면 검사는 진입 뒤 요청 수(즉시 조회 1건, 검색 후 조회 0건 → [검색] 뒤 1건)를 센다.
+즉시 조회와 검색 후 조회는 검색 선언의 gated 값 하나로 갈린다. 두 방식 모두 같은 useList와 registry list를 쓴다. 화면 검사는 검색 조건 없는 주소로 진입한 뒤 요청 수(즉시 조회 1건, 검색 후 조회 0건 → [검색] 뒤 1건)를 센다. 이미 검색한 주소(`searched=true`가 있는 URL)로 들어오면 검색 후 조회도 진입 때 바로 조회한다.
 
 선택 설치의 검사 연결은 `/testing/unit/list`를 쓴다. `blocking-progress`도 설치한 경우 registry 연결이 `/testing/unit/combinations`로 실제 덮개 복사본과의 기존 조회 조합 검사를 추가한다. 패키지와 함께 검사 연결 파일·설치 기록을 새 원본에 맞춰 갱신한다.

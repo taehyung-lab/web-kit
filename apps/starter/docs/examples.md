@@ -56,8 +56,8 @@ vendor/                      검사·배포에 사용하는 web-kit tarball(커�
 
 | 위치 | 보여 주는 키트 사용 |
 |---|---|
-| `runtime/web-kit.ts` | `createBrowserSessionStore`(key·schema·읽기 불가 정책 선언), 공개 요청으로 재발급, `isPublic`·`prepare`(Accept-Language)·axios 기본값, QueryClient retry·staleTime·`notify` 예시, 예시 결과 코드 행 |
-| `app/session/SessionNavigation.tsx` | 캡처한 토큰으로 로그아웃, `ended`의 `by`(local·other-tab·server)별 이동 |
+| `runtime/web-kit.ts` | 캡처한 토큰으로 로그아웃(`signOut`), `createBrowserSessionStore`(key·schema·읽기 불가 정책 선언), 공개 요청으로 재발급, `isPublic`·`prepare`(Accept-Language)·axios 기본값, QueryClient retry·staleTime·`notify` 예시, 예시 결과 코드 행 |
+| `app/session/SessionNavigation.tsx` | `ended`의 `by`(local·other-tab·server)별 이동 |
 | 상품 목록 | `defineSearch`(쉼표 목록 `encode`, 기간 묶음 `valid`, `view` key, 고정 목록은 `z.enum`·서버 선택지(분류)는 `check` — 없는 값은 그 필드만 기본값), route `validateSearch` + `beforeLoad`, `useList` + `ListView` 필터·표·페이지 이동·일괄 확인, `/api` 반복 키 직렬화 |
 | 상품 상세 | `useRecord(options, id)`, loader는 미리 받기만, `Detail`·`Detail.Fields`·`Detail.Field` |
 | 등록·수정 | `useSaveForm` + `<Form editor>`와 `Form.of<Values>()` 부품으로 오류·선택지 상태·배열 입력을 선언(필수 표시는 schema에서 나온다). 수정은 `confirm` + `<Form confirm>`(켜면 필수), 완료 후 이동은 `onSaved`. 폼·대화창 기본 문구는 `app/AppCopyDefaults` 한 곳, 이탈 보호는 루트의 `FormGuard` 한 곳 |

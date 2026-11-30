@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -10,11 +10,11 @@ import { checkMarkdownLinks } from './document-links.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 /**
  * 문서 링크 중 starter의 업무 파일을 가리키는 것: 업무 폴더(src/features/, 인증 포함)와 업무 화면 route(src/routes/<묶음>/<업무>/…).
- * 판정은 단어가 아니라 링크 대상 경로로 한다. 앱 조립·실행 기반·설정·적합성 검사·묶음 route.tsx 링크는 허용한다.
+ * 판정은 단어가 아니라 링크 대상 경로로 한다(`.`·`..`를 풀어 포장기와 같은 목적지로 본다). 앱 조립·실행 기반·설정·적합성 검사·묶음 route.tsx 링크는 허용한다.
  */
 function featureLinks(text) {
   return [...text.matchAll(/\]\(([^)]+)\)/g)]
-    .map(([, target]) => target.split('#')[0].match(/(?:^|\/)apps\/starter\/(.+?)(?:\.txt)?$/)?.[1])
+    .map(([, target]) => posix.normalize(decodeURIComponent(target.split('#')[0])).match(/(?:^|\/)apps\/starter\/(.+?)(?:\.txt)?$/)?.[1])
     .filter((path) => path !== undefined && /^src\/(?:features\/|routes\/_[^/]+\/[^/]+\/)/.test(path));
 }
 for (const document of ['README.md', ...readdirSync(resolve(root, 'packages/web-kit/docs')).filter((file) => file.endsWith('.md')).map((file) => 'docs/' + file)]) {
@@ -28,6 +28,11 @@ test('업무 파일 링크 판정은 경로로 하고 앱 조립·실행 기반�
     ['src/features/products/api/products.ts', 'src/features/auth/index.ts', 'src/routes/_app/products/index.tsx']
   );
   assert.deepEqual(featureLinks('상품 목록과 products 단어만 있는 문장'), []);
+  // 같은 목적지는 경로 표기와 관계없이 같은 판정을 받는다.
+  assert.deepEqual(
+    featureLinks('[a](../../references/apps/starter/src/./features/products/api/products.ts.txt) [b](../../references/apps/starter/src/features/../runtime/web-kit.ts.txt)'),
+    ['src/features/products/api/products.ts']
+  );
 });
 const skills =readdirSync(resolve(root, 'packages/web-kit/skills')).filter((name) => name.startsWith('web-kit-'));
 for (const name of skills) {
