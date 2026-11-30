@@ -94,6 +94,8 @@ runtime을 app에서 나누는 이유: feature가 http·세션을 쓰려고 app�
 
 ## route 파일
 
+실제 조립 예: [apps/starter/src/routes/_public/route.tsx](../../references/apps/starter/src/routes/_public/route.tsx.txt). 조립 방식만 참고한다. 필드·기본값·문구·권한은 예시 값이며 프로젝트의 원문·결정으로 정한다.
+
 - 모든 화면은 URL 폴더와 정해진 파일 이름을 쓴다. 목록·상세·단일 화면은 `<폴더>/index.tsx`, 등록은 `new.tsx`, 수정은 `$<id>/edit.tsx`. 예: `/terms/$termsId` → `terms/$termsId/index.tsx`, `/form-workflows` → `form-workflows/index.tsx`. `terms/$termsId.tsx`·`form-workflows.tsx` 같은 형태는 쓰지 않는다.
 - 기존 제품 URL을 보존해야 하면 이름 관례보다 URL이 우선한다. URL 조각마다 폴더를 만들고 마지막을 `index.tsx`로 둔다(예: `/a/b/c` → `a/b/c/index.tsx`).
 - 화면은 진입 판정과 골격이 같은 무리마다 route 묶음(`_<이름>/`, 주소에 나타나지 않음)으로 나누고, 그 판정과 골격 연결은 묶음의 `route.tsx` 한 곳에 둔다. 묶음 이름은 프로젝트가 역할이 읽히게 정한다(예: 로그인 전 `_public`, 로그인 뒤 `_authenticated`; starter는 `_public`·`_app`). 로그인 전 묶음은 "이미 로그인했으면 앱 첫 경로로" 판정을, 로그인 뒤 묶음은 "세션이 없으면 로그인으로" 판정을 맡는다. 골격이 다른 화면 무리는 별도 묶음으로 만든다. 묶음 골격 파일 이름은 `route.tsx`다.
