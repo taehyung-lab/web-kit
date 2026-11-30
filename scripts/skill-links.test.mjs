@@ -13,8 +13,10 @@ const root = fileURLToPath(new URL('../', import.meta.url));
  * 판정은 단어가 아니라 링크 대상 경로로 한다(`.`·`..`를 풀어 포장기와 같은 목적지로 본다). 앱 조립·실행 기반·설정·적합성 검사·묶음 route.tsx 링크는 허용한다.
  */
 function featureLinks(text) {
-  return [...text.matchAll(/\]\(([^)]+)\)/g)]
-    .map(([, target]) => posix.normalize(decodeURIComponent(target.split('#')[0])).match(/(?:^|\/)apps\/starter\/(.+?)(?:\.txt)?$/)?.[1])
+  // 인라인 링크 `[글](대상)`과 참조 링크 정의 `[이름]: 대상` 모두 읽는다.
+  return [...text.matchAll(/\]\(([^)\s]+)[^)]*\)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)/gm)]
+    .map(([, inline, reference]) => inline ?? reference)
+    .map((target) => posix.normalize(decodeURIComponent(target.split('#')[0])).match(/(?:^|\/)apps\/starter\/(.+?)(?:\.txt)?$/)?.[1])
     .filter((path) => path !== undefined && /^src\/(?:features\/|routes\/_[^/]+\/[^/]+\/)/.test(path));
 }
 for (const document of ['README.md', ...readdirSync(resolve(root, 'packages/web-kit/docs')).filter((file) => file.endsWith('.md')).map((file) => 'docs/' + file)]) {
@@ -33,6 +35,7 @@ test('업무 파일 링크 판정은 경로로 하고 앱 조립·실행 기반�
     featureLinks('[a](../../references/apps/starter/src/./features/products/api/products.ts.txt) [b](../../references/apps/starter/src/features/../runtime/web-kit.ts.txt)'),
     ['src/features/products/api/products.ts']
   );
+  assert.deepEqual(featureLinks('[상품][product]\n\n[product]: ../../../../apps/starter/src/features/products/api/products.ts'), ['src/features/products/api/products.ts']);
 });
 const skills =readdirSync(resolve(root, 'packages/web-kit/skills')).filter((name) => name.startsWith('web-kit-'));
 for (const name of skills) {

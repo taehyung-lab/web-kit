@@ -134,10 +134,10 @@ registry 항목을 채택하면 함께 설치한 검사 연결 파일을 자기 
 | 준비된 트리·그룹 또는 표시 모양을 고르는 선택 | `List.Choice`(`ChoiceFilter`)    | 화면은 `nodes`, 검색 필드는 허용값 schema                                         |
 | 서버 응답으로 표시와 URL 허용값을 함께 확인   | `List.Choice`(`ChoiceFilter`)    | 검색 필드의 `check`; 화면은 필드 이름과 문구·표시 설정                            |
 
-서버 선택지는 두 자리에 연결한다: 검색 선언 필드의 `check`에 api의 선택지 조회(`options: () => queryOptions`)와 허용값 계산(`allowed`, 트리면 `tree`)을 두고, 화면의 `ChoiceFilter`에는 그 필드의 `name`과 문구·표시 설정만 준다. 선택지 표시와 URL 허용값 확인은 같은 조회 결과를 쓴다.
+서버 선택지는 두 자리에 연결한다: 검색 선언 필드의 `check`에 api의 선택지 조회(`options: () => queryOptions`)와 저장 가능한 값(`allowed`)과 칸에 보일 선택지(`tree`, 평면 목록도 `{ value, label }` 배열로 만든다)를 두고, 화면의 `ChoiceFilter`에는 그 필드의 `name`과 문구·표시 설정만 준다. 선택지 표시와 URL 허용값 확인은 같은 조회 결과를 쓴다.
 
 1. feature `api/`에서 선택지 `queryOptions`를 만든다. 요청·응답 변환·query key·취소 signal·캐시 수치는 프로젝트가 소유한다.
-2. feature `search/`의 필드 `check`에 그 query를 주는 `options`, 응답에서 저장 가능한 값을 읽는 `allowed`, 표시 이름과 값을 만드는 `tree`를 연결한다. 상위 필터에 따라 선택지가 달라지면 `parents`에 상위 필드 이름을 적고, query key에도 해당 상위 값을 포함한다.
+2. feature `model/list/`의 검색 선언 필드 `check`에 그 query를 주는 `options`, 응답에서 저장 가능한 값을 읽는 `allowed`, 표시 이름과 값을 만드는 `tree`(선택지가 평면이어도 필요하다. 없으면 칸에 선택지가 보이지 않는다)를 연결한다. 상위 필터에 따라 선택지가 달라지면 `parents`에 상위 필드 이름을 적고, query key에도 해당 상위 값을 포함한다.
 3. 화면의 `ChoiceFilter`는 `name`과 문구·표시 설정을 받는다. 같은 선언을 URL 확인과 칸이 구독하므로, 화면에서 별도 조회·로딩·오류·재시도를 조립하지 않는다. 기존 선택값을 확인하는 동안 목록 조회를 보류하고, 선택지 조회 실패에는 URL을 유지하며 칸의 재시도로 재개한다. 확인할 값이 없으면 목록과 선택지 조회는 함께 시작할 수 있다.
 
 목록 옵션을 받기 위한 기본 `loader`는 두지 않는다. 조회 상태는 목록 flow와 선택지 선언이 소유한다([route 역할](../web-kit-structure/SKILL.md#route-파일)). 진입 시 사전 조회가 필요하다는 근거가 생기면 같은 query 캐시를 쓰는 최적화로 별도 판단하며, 필터 변경·URL 확인의 소유권은 유지한다.
