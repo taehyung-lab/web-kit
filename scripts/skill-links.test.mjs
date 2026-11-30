@@ -1,14 +1,55 @@
-// 파일 책임: 배포 스킬의 실제 조립 예 경로와 절별 안내, 제거된 패키지 UI 입구의 재등장을 검사한다.
+// 파일 책임: 배포 스킬·패키지 문서의 링크 대상 존재, starter 업무 파일을 본보기로 가리키는 링크의 재등장, 제거된 패키지 UI 입구의 재등장을 검사한다.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
+import { parsers } from 'prettier/plugins/markdown';
 import { checkMarkdownLinks } from './document-links.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const skills = readdirSync(resolve(root, 'packages/web-kit/skills')).filter((name) => name.startsWith('web-kit-'));
+/**
+ * 문서 링크 중 starter의 업무 파일을 가리키는 것: 업무 폴더(src/features/, 인증 포함)와 업무 화면 route(src/routes/<묶음>/<업무>/…).
+ * 판정은 단어가 아니라 링크 대상 경로로 한다(`.`·`..`를 풀어 포장기와 같은 목적지로 본다). 앱 조립·실행 기반·설정·적합성 검사·묶음 route.tsx 링크는 허용한다.
+ */
+async function featureLinks(text) {
+  const targets = [];
+  function visit(node) {
+    if (node.type === 'link' || node.type === 'image' || node.type === 'definition') targets.push(node.url);
+    node.children?.forEach(visit);
+  }
+  visit(await parsers.markdown.parse(text, {}));
+  return targets
+    .map((target) => posix.normalize(decodeURIComponent(target.split('#')[0])).match(/(?:^|\/)apps\/starter\/(.+?)(?:\.txt)?$/)?.[1])
+    .filter((path) => path !== undefined && /^src\/(?:features\/|routes\/_[^/]+\/[^/]+\/)/.test(path));
+}
+for (const document of ['README.md', ...readdirSync(resolve(root, 'packages/web-kit/docs')).filter((file) => file.endsWith('.md')).map((file) => 'docs/' + file)]) {
+  test(`packages/web-kit/${document}: starter 업무 파일을 본보기로 링크하지 않는다`, async () => {
+    assert.deepEqual(await featureLinks(readFileSync(resolve(root, 'packages/web-kit', document), 'utf8')), []);
+  });
+}
+test('업무 파일 링크 판정은 경로로 하고 앱 조립·실행 기반·적합성 검사 링크는 허용한다', async () => {
+  assert.deepEqual(
+    await featureLinks('[a](../../references/apps/starter/src/features/products/api/products.ts.txt) [b](../../references/apps/starter/src/runtime/web-kit.ts.txt) [c](../../references/apps/starter/src/features/auth/index.ts.txt) [d](../../references/apps/starter/src/shared/ui/web-kit/checks/form-ui.test.tsx.txt) [e](../../references/apps/starter/src/routes/_app/products/index.tsx.txt) [f](../../references/apps/starter/src/routes/_public/route.tsx.txt)'),
+    ['src/features/products/api/products.ts', 'src/features/auth/index.ts', 'src/routes/_app/products/index.tsx']
+  );
+  assert.deepEqual(await featureLinks('상품 목록과 products 단어만 있는 문장'), []);
+  // 같은 목적지는 경로 표기와 관계없이 같은 판정을 받는다.
+  assert.deepEqual(
+    await featureLinks('[a](../../references/apps/starter/src/./features/products/api/products.ts.txt) [b](../../references/apps/starter/src/features/../runtime/web-kit.ts.txt)'),
+    ['src/features/products/api/products.ts']
+  );
+  assert.deepEqual(await featureLinks('[상품][product]\n\n[product]: ../../../../apps/starter/src/features/products/api/products.ts'), ['src/features/products/api/products.ts']);
+});
+test('인용문과 공백이 있는 업무 링크를 찾고 코드 예시는 건너뛴다', async () => {
+  const path = '../../../../apps/starter/src/features/products/api/products.ts';
+  const target = 'src/features/products/api/products.ts';
+  assert.deepEqual(await featureLinks(`> [상품][product]\n>\n> [product]: ${path}`), [target]);
+  assert.deepEqual(await featureLinks(`[상품]( ${path} )`), [target]);
+  assert.deepEqual(await featureLinks('`[상품](' + path + ')`'), []);
+});
+const skills =readdirSync(resolve(root, 'packages/web-kit/skills')).filter((name) => name.startsWith('web-kit-'));
 for (const name of skills) {
   const path = resolve(root, 'packages/web-kit/skills', name, 'SKILL.md');
   const text = readFileSync(path, 'utf8');
@@ -19,15 +60,9 @@ for (const name of skills) {
       assert.ok(existsSync(resolve(dirname(path), decodeURIComponent(target.split('#')[0]))), name + ' → ' + target);
     }
   });
-  // 절별 조립 예와 예시 값의 적용 한계를 확인한다.
-  test(name + ': 각 절에 실제 조립 예 또는 승인된 미확인 표시가 있다', () => {
-    const sections = text.split(/^## /m).slice(1);
-    assert.ok(sections.length > 0);
-    for (const section of sections) {
-      assert.match(section, /\]\([^)]*apps\/starter\//, section.split('\n')[0]);
-      assert.match(section, /조립 방식만 참고한다\. 필드·기본값·문구·권한은 예시 값이며 프로젝트의 원문·결정으로 정한다\./);
-      if (name === 'web-kit-permission') assert.match(section, /starter 실제 예 없음\(검사하지 않음\)/);
-    }
+  // 보장은 계약 문장으로 설명한다. starter 업무 폴더의 파일을 새 업무의 본보기로 가리키지 않는다.
+  test(name + ': starter 업무 파일을 본보기로 링크하지 않는다', async () => {
+    assert.deepEqual(await featureLinks(text), [], name);
   });
   // 제거된 패키지 입구를 다시 권하지 않도록 막는다.
   test(name + ': 제거된 패키지 UI 입구 안내가 없다', () => {

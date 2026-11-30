@@ -1,6 +1,6 @@
 # 새 웹 프로젝트
 
-web-kit의 `apps/starter`에서 만든 실행 가능한 예시 앱이다. 요청·세션 연결과 목록·폼·상세 예제가 들어 있다. 모든 기능을 사용해야 하는 표준 페이지는 아니다. 예시가 필요 없는 경우 관련 화면·route·검사 연결을 확인하며 정리한다.
+web-kit의 `apps/starter`에서 만든 실행 가능한 예시 앱이다. 요청·세션 연결과 목록·폼·상세 예제가 들어 있다. 모든 기능을 사용해야 하는 표준 페이지는 아니다. 예시가 필요 없는 경우 관련 화면·route·검사 연결을 확인하며 정리한다. 예시 업무의 칸·문구·권한·목적지는 제품 결정이 아니므로 새 업무는 예시 파일을 복사하지 않고 그 업무의 근거와 `.agents/skills/web-kit-*`의 계약으로 만든다.
 
 ## 먼저 실행
 
@@ -21,10 +21,10 @@ mock 계정은 `admin` / `password`다. 실제 서버 검증은 별도다. `pack
 
 | 하고 싶은 일 | 시작할 곳 |
 |---|---|
-| 서버 응답·재발급·세션 저장 연결 | `src/app/web-kit.ts`, `openapi/` |
-| 목록의 검색 방식·필드·컬럼 바꾸기 | `src/features/products/`(즉시 조회), `src/features/members/`(검색 후 조회) |
-| 저장 폼 만들기 | `src/features/products/`의 폼과 저장 화면 |
-| 첨부·배열·하위 폼 조립 살펴보기 | `src/features/shows/` |
+| 서버 응답·재발급·세션 저장 연결 | `src/runtime/web-kit.ts`, `openapi/` |
+| 목록의 검색 방식·필드·컬럼 | `.agents/skills/web-kit-list`(즉시 조회·검색 후 조회는 검색 선언의 `gated` 하나로 갈린다) |
+| 저장 폼 | `.agents/skills/web-kit-form`(저장 수명·확인·완료·필드 오류의 계약) |
+| 첨부·배열·하위 폼 | `.agents/skills/web-kit-form`의 `Form.Array`·`Form.File`·`Form.Dialog` |
 | 문구·업무 과정·권한 바꾸기 | 해당 `src/features/`와 `docs/product/` |
 | 모양 바꾸기 | `src/styles.css`(shadcn 테마 변수), `src/shared/ui/<부품>.tsx`(shadcn 기본 부품), `src/shared/ui/web-kit/`(키트 배치) |
 | 어떤 공용 기능을 쓸지 판단 | [설치된 소비 안내](node_modules/@boosterlab/web-kit/docs/consuming.md#기능을-골라-쓰기) |
@@ -34,7 +34,7 @@ mock 계정은 `admin` / `password`다. 실제 서버 검증은 별도다. `pack
 ## 자기 제품으로 바꾸기
 
 1. `docs/product/`에 제품 요구·서버 계약의 근거를 두고 `AGENTS.md` 지도를 채운다.
-2. 실제 서버 명세로 `openapi/sample.json`을 교체하고 `pnpm api:generate`를 실행한다. 주소·결과 코드·쿠키·재발급 계약을 `src/app/web-kit.ts`에 연결한다.
+2. 실제 서버 명세로 `openapi/sample.json`을 교체하고 `pnpm api:generate`를 실행한다. 주소·결과 코드·쿠키·재발급 계약을 `src/runtime/web-kit.ts`에 연결한다.
 3. 필요한 기능부터 예시를 바꾼다. 같은 동작의 값 차이는 입력으로, 일부 추가 기능은 조합으로, 다른 업무 과정은 프로젝트 코드로 둔다. 프로젝트 이름을 공통 키트의 분기 조건으로 넣지 않는다.
 4. UI를 바꾼 뒤 `pnpm check`를 실행한다. 디자인 변경은 알림이지만 필수 검사 누락·skip·실패·버전 불일치는 계속 실패한다. 검사 대상이 실제 화면에서 사용하는 UI인지도 확인한다.
 5. 쓰지 않는 예제를 정리할 때 사용처·route·관련 검사·설치 항목의 의존을 함께 확인한다. 파일을 사용하면서 설치 기록만 지워 검사를 피하지 않는다.
