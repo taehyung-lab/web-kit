@@ -72,7 +72,7 @@ test('새 프로젝트는 고정 버전·스킬 링크·CI를 갖고 로컬 비�
   for (const path of ['.env.local', '.git', 'dist', 'private-note.txt', 'node_modules', '.web-kit-results']) assert.equal(existsSync(join(destination, path)), false, path);
   assert.ok(existsSync(join(destination, '.env.example')));
   assert.match(readFileSync(join(destination, '.agents/agent-workflow-kit.version'), 'utf8'), /^[a-f0-9]{40}\n$/);
-  assert.match(readFileSync(join(destination, 'AGENTS.md'), 'utf8'), /src\/app\/web-kit.ts/);
+  assert.match(readFileSync(join(destination, 'AGENTS.md'), 'utf8'), /src\/runtime\/web-kit.ts/);
   assert.match(readFileSync(join(destination, '.github/workflows/check.yml'), 'utf8'), /pnpm check/);
   assert.doesNotMatch(readFileSync(join(destination, 'package.json'), 'utf8'), /strict-fingerprints/);
   assert.match(readFileSync(join(starter, 'package.json'), 'utf8'), /strict-fingerprints/);

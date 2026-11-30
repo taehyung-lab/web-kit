@@ -6,12 +6,12 @@
 
 전체 페이지를 공용으로 고정하지 않는다. 필요한 기능의 입구와 UI만 선택한다. 한 패키지에 기능이 함께 배포되는 것과 모든 기능을 사용하는 것은 다르다. 스킬이 연결돼 있어도 해당 기능을 제품에 추가하라는 뜻은 아니다.
 
-| 프로젝트의 차이 | 어디에서 표현하나 | 실제 조립 예 |
+| 프로젝트의 차이 | 어디에서 표현하나 | 계약 |
 |---|---|---|
-| 같은 목록인데 검색 시작 시점이 다름 | 같은 `/list`에 조회 조건을 전달 | [즉시 조회](../references/apps/starter/src/features/products/model/list/product-list-search.ts.txt), [검색 후 조회](../references/apps/starter/src/features/members/model/list/member-list-search.ts.txt) |
-| 같은 저장 폼인데 일부만 첨부·배열이 필요 | `/form` 상태를 유지하며 필요한 UI를 조합 | [복잡한 폼](../references/apps/starter/src/features/shows/ui/form/ShowCreatePage.tsx.txt) |
+| 같은 목록인데 검색 시작 시점이 다름 | 같은 `/list`에 조회 조건을 전달 | 검색 선언의 `gated`(검색 후 조회)와 기본값(즉시 조회) — [web-kit-list](../skills/web-kit-list/SKILL.md) |
+| 같은 저장 폼인데 일부만 첨부·배열이 필요 | `/form` 상태를 유지하며 필요한 UI를 조합 | `Form.Array`·`Form.File`·`Form.Dialog` — [web-kit-form](../skills/web-kit-form/SKILL.md) |
 | 같은 인증 처리인데 입력 모양이 다름 | `/auth` 진행은 공유하고 프로젝트 UI를 바꿈 | [한 칸·여섯 칸 검사](../references/apps/starter/src/shared/ui/web-kit/checks/auth.page.tsx.txt) |
-| 저장 후 승인 등 업무의 성공 정의가 다름 | 프로젝트 요청 함수·완료 동작에서 연결 | [저장 후 추가 조회](../references/apps/starter/src/features/form-workflows/ui/FormWorkflowPage.tsx.txt) |
+| 저장 후 승인 등 업무의 성공 정의가 다름 | 프로젝트 요청 함수·완료 동작에서 연결 | `save`는 요청만, 후속 조회·이동은 `onSaved` — [web-kit-form](../skills/web-kit-form/SKILL.md) |
 
 예를 들어 A·B가 목록과 폼을 같이 쓰고, C는 즉시 조회와 첨부를 더하며, D는 목록 없이 폼을 승인 과정에 연결할 수 있다. web-kit에 A/B/C/D 분기를 만들지 않는다. 두 프로젝트만 같은 기능을 써도 공용화할 수 있지만, 특정 업무를 공유한다면 별도의 업무 책임인지 먼저 판단한다.
 
