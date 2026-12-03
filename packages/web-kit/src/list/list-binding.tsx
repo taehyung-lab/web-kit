@@ -272,7 +272,7 @@ export function useListChoiceBinding(model: ListModel, searchName: string, nodes
 
 /**
  * 목록 필터의 다중 선택 값 규칙: 비면 제한 없음이라 전체가 체크로 보이고, 모두 고르면 다시 비운다.
- * 아무것도 체크되지 않은 상태는 없다: 마지막 하나를 해제하거나 전체를 지우는 변경은 무시한다.
+ * 마지막 선택을 해제하면 제한 없음으로 돌아간다.
  * 단일·서버 검색(선택지 전체를 모름)·필수 칸은 값을 그대로 쓴다.
  */
 export function listChoiceValue(choices: readonly ChoiceNode[], rule: { readonly multiple?: boolean; readonly search?: unknown; readonly required?: boolean }) {
@@ -291,7 +291,7 @@ export function listChoiceValue(choices: readonly ChoiceNode[], rule: { readonly
 export function useListMultiChoiceBinding(name: string, values: readonly string[], model?: ListModel) {
   const field = useListField<readonly string[]>(name, name, model);
   const selected = field.value ?? [];
-  // 트리 선택(List.Choice)과 같은 규칙: 필수 칸은 값을 그대로, 아니면 빈 값=전체와 마지막 하나 유지.
+  // 트리 선택(List.Choice)과 같은 규칙: 필수 칸은 값을 그대로, 아니면 빈 값=전체.
   const rule = listChoiceValue(values.map((value) => ({ value, label: value })), { multiple: true, required: field.required });
   const effective = (rule.view(selected) as readonly string[]).filter((value) => values.includes(value));
   const set = (next: readonly string[]) => field.set(rule.commit(next, selected) as readonly string[]);

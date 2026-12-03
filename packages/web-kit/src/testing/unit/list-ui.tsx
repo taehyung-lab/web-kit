@@ -446,12 +446,13 @@ it(title('G098', '제한 없음은 전체 체크로 보이고 일부 해제를 �
   fireEvent.click(screen.getByRole('checkbox', { name: 'A' }));
   fireEvent.click(screen.getByRole('button', { name: '검색' }));
   await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.objectContaining({ tags: ['b'] })));
-  // 남은 하나(B)는 해제되지 않는다.
+  // 남은 B를 해제하면 다시 전체로 검색한다.
   fireEvent.click(screen.getByRole('checkbox', { name: 'B' }));
   expect(checked(screen.getByRole('checkbox', { name: 'B' }))).toBe(true);
-  fireEvent.click(screen.getByRole('checkbox', { name: 'A' }));
   expect(checked(screen.getByRole('checkbox', { name: 'A' }))).toBe(true);
   expect(model.draft.tags).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: '검색' }));
+  await waitFor(() => expect(fetch).toHaveBeenLastCalledWith(expect.objectContaining({ tags: [] })));
 });
 
 it(title('G099', '키워드 대상이 늦게 도착해도 현재 선택지로 검색한다'), async () => {
@@ -814,13 +815,13 @@ it.each(['vertical', 'dropdown'] as const)(title('list-choice-all', 'List.Choice
   fireEvent.click(screen.getByRole('checkbox', { name: '전체' }));
   await waitFor(() => expect(model.draft.tags).toEqual([]));
   for (const name of ['전체', 'Alpha', 'Beta', 'Gamma']) expect(state(name)).toBe('true');
-  // 하나만 남기면 마지막 하나는 해제되지 않는다: 일반 평면 체크와 같은 "최소 하나".
+  // 마지막 하위 항목을 해제하면 전체로 돌아간다.
   fireEvent.click(screen.getByRole('checkbox', { name: 'Beta' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Gamma' }));
   await waitFor(() => expect(model.draft.tags).toEqual(['a']));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Alpha' }));
-  expect(model.draft.tags).toEqual(['a']);
-  expect(state('Alpha')).toBe('true');
+  expect(model.draft.tags).toEqual([]);
+  for (const name of ['전체', 'Alpha', 'Beta', 'Gamma']) expect(state(name)).toBe('true');
 });
 
 it(title('list-multiselect-required', '필수인 평면 다중 선택은 비면 미선택으로 보이고 모두 고르면 값을 접지 않는다(필수 List.Choice와 같다)'), async () => {

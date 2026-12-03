@@ -28,8 +28,8 @@ it('viewFilterSelection: 빈 선택은 모든 선택지가 체크로 보이고 �
   expect(viewFilterSelection(['a', 'unknown'], ['a', 'b'])).toEqual(['a']);
 });
 
-it('commitFilterSelection: 마지막 하나를 해제하는 변경은 무시하고 모두 고르면 제한 없음으로 접는다', () => {
-  expect(commitFilterSelection([], ['a'], ['a', 'b'])).toEqual(['a']);
+it('commitFilterSelection: 마지막 해제와 모두 선택은 제한 없음으로 접는다', () => {
+  expect(commitFilterSelection([], ['a'], ['a', 'b'])).toEqual([]);
   expect(commitFilterSelection([], [], ['a', 'b'])).toEqual([]);
   expect(commitFilterSelection(['a', 'b'], ['a'], ['a', 'b'])).toEqual([]);
   expect(commitFilterSelection(['b'], [], ['a', 'b'])).toEqual(['b']);
