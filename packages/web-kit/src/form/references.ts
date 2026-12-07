@@ -1,5 +1,6 @@
 // 파일 책임: 폼 안 원본 ID와 참조 칸의 무결성, 변경 확인과 취소 수명을 관리한다.
 import { evaluate, getBy, setBy, type AnyFormApi, type DeepKeys } from '@tanstack/react-form';
+import { batch } from '@tanstack/store';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 /** 업무 관계와 문구는 프로젝트가 선언한다. 원본 이름은 ID와 별개로 현재 값에서 표시한다. */
@@ -30,11 +31,13 @@ export function requestFormChange(form: AnyFormApi, values: unknown, commit: Com
   return handler === undefined ? Promise.resolve(commit(values)) : handler(values, commit);
 }
 
-/** 바뀐 루트 값만 반영한다. 호출자는 한 화면 갱신 안에서 원본과 참조를 함께 쓴다. */
+/** 바뀐 루트 값만 한꺼번에 반영해 원본과 참조의 중간 상태를 알리지 않는다. */
 export function writeFormValues(form: AnyFormApi, values: unknown): void {
-  for (const [name, value] of Object.entries(values as Record<string, unknown>)) {
-    if (!evaluate(form.getFieldValue(name), value)) form.setFieldValue(name, value as never, { dontValidate: true });
-  }
+  batch(() => {
+    for (const [name, value] of Object.entries(values as Record<string, unknown>)) {
+      if (!evaluate(form.getFieldValue(name), value)) form.setFieldValue(name, value as never, { dontValidate: true });
+    }
+  });
 }
 
 /** 참조 칸에서 실제 ID만 얻는다. 빈 단일 값은 참조가 아니다. */

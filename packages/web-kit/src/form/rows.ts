@@ -4,6 +4,7 @@
 // TanStack Form의 removeValue·moveValue는 중첩 배열에서 경로의 첫 번호(바깥 줄)를 바꿔 다른 줄의 오류를 옮기고, 줄 key가 고정된 화면에서는
 // 다시 마운트되는 칸이 옮긴 오류를 지우므로 쓰지 않는다. 줄 작업은 이벤트 처리 안에서 부른다(값 반영을 동기로 끝낸다).
 import { getBy, setBy, type AnyFormApi } from '@tanstack/react-form';
+import { batch } from '@tanstack/store';
 import { flushSync } from 'react-dom';
 import { requestFormChange, writeFormValues } from './references';
 
@@ -57,9 +58,22 @@ export function followRows(form: object, field: string, since: number): string |
 type FieldMeta = NonNullable<ReturnType<AnyFormApi['getFieldMeta']>>;
 
 /** 값을 바꾸고, 그 배열 아래 칸 meta(오류 포함)를 줄과 함께 옮기고, 기록한 뒤 배열 칸을 다시 검증한다. */
-function apply(form: AnyFormApi, path: string, next: unknown[], map: (index: number) => number | undefined): Promise<void> {
-  const candidate = setBy(form.state.values, path, next);
-  return requestFormChange(form, candidate, (accepted) => applyRows(form, path, getBy(accepted, path) as unknown[], map, accepted));
+function apply(
+  form: AnyFormApi,
+  path: string,
+  next: unknown[],
+  map?: RowOp['map'],
+  relatedValues: readonly { field: string; value: unknown }[] = [],
+): Promise<void> {
+  const candidate = relatedValues.reduce(
+    (values, { field, value }) => setBy(values, field, value),
+    setBy(form.state.values, path, next),
+  );
+  return requestFormChange(form, candidate, (accepted) => {
+    if (map !== undefined) return applyRows(form, path, getBy(accepted, path) as unknown[], map, accepted);
+    flushSync(() => writeFormValues(form, accepted));
+    return Promise.resolve(form.validateField(path, 'change')).then(() => undefined);
+  });
 }
 
 /** 참조 확인을 마친 값과 줄 위치 기록을 같은 변경에 적용한다. */
@@ -82,35 +96,45 @@ function applyRows(
   // 처음 상태로 되돌린다. 그 정리가 끝난 뒤에 옮긴 meta를 써야 오류가 사라지지 않는다.
   logOf(form).push(op);
   flushSync(() => writeFormValues(form, accepted));
+  const destinations = new Set<string>();
   const moved = new Map<string, FieldMeta>();
   for (const [field, meta] of before) {
     const target = shift(field, op);
-    if (target !== undefined) moved.set(target, meta);
+    if (target === undefined) continue;
+    destinations.add(target);
+    if (target !== field) moved.set(target, meta);
   }
-  for (const field of before.keys()) {
-    if (moved.has(field)) continue;
-    const index = Number(field.slice(head.length, field.indexOf(']', head.length)));
-    // 줄이 사라진 칸은 지우고, 새로 생긴 줄 자리의 칸은 오류 없는 처음 상태로 둔다.
-    if (index >= next.length) form.deleteField(field);
-    else
-      form.setFieldMeta(field, (meta) => ({
-        ...meta,
-        errorMap: {},
-        errorSourceMap: {},
-        isTouched: false,
-        isBlurred: false,
-        isDirty: false,
-      }));
-  }
-  for (const [field, meta] of moved) form.setFieldMeta(field, meta);
+  batch(() => {
+    for (const field of before.keys()) {
+      if (destinations.has(field)) continue;
+      const index = Number(field.slice(head.length, field.indexOf(']', head.length)));
+      // 줄이 사라진 칸은 지우고, 새로 생긴 줄 자리의 칸은 오류 없는 처음 상태로 둔다.
+      if (index >= next.length) form.deleteField(field);
+      else
+        form.setFieldMeta(field, (meta) => ({
+          ...meta,
+          errorMap: {},
+          errorSourceMap: {},
+          isTouched: false,
+          isBlurred: false,
+          isDirty: false,
+        }));
+    }
+    for (const [field, meta] of moved) form.setFieldMeta(field, meta);
+  });
   // 제출 전에는 검증 시점 규칙(revalidateLogic)에 따라 조용하고, 제출 뒤에는 줄이 바뀐 결과로 오류를 다시 계산한다.
   return Promise.resolve(form.validateField(path, 'change')).then(() => undefined);
 }
 
-/** 배열 끝에 줄 하나를 더한다. */
-export function appendRow(form: AnyFormApi, path: string, value: unknown): Promise<void> {
+/** 줄과 함께 바꿀 다른 칸의 값도 참조 판정 전에 한 변경으로 묶는다. */
+export function appendRow(
+  form: AnyFormApi,
+  path: string,
+  value: unknown,
+  relatedValues?: readonly { field: string; value: unknown }[],
+): Promise<void> {
   const rows = (form.getFieldValue(path) as unknown[] | undefined) ?? [];
-  return apply(form, path, [...rows, value], (index) => index);
+  return apply(form, path, [...rows, value], undefined, relatedValues);
 }
 
 /** 줄 하나를 지운다. 뒤 줄의 오류는 한 칸씩 당겨져 같은 줄에 남는다. */

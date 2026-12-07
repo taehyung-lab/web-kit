@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "12.0.0-rc.7",
-  "sourceRef": "v12.0.0-rc.7",
-  "sourceCommit": "e5c63edeff446b41cd9fb5c428732340966cd29e",
+  "version": "12.0.0-rc.8",
+  "sourceRef": "v12.0.0-rc.8",
+  "sourceCommit": "ae994918b1a175320fd8fc5855b07b11aa893f6d",
   "sourceWorkingTree": "clean",
   "shadcn": "4.19.1",
   "method": "shadcn@4.19.1 add; installation recorded after review",
@@ -197,13 +197,13 @@
     },
     {
       "name": "form",
-      "artifactHash": "c9468448dc4108efa6bc62595b7f5e7e0b1089022f74eaf9bf4c55359d2c0b77",
+      "artifactHash": "ab6a6d4bbaef932166b649923c549b4672e2cf034dad841168eb2cf2f5fd51bb",
       "files": [
         {
           "source": "packages/ui-registry/src/form/form.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/form/form.tsx",
           "installed": "src/shared/ui/web-kit/form/form.tsx",
-          "sourceHash": "5cc61a24817f3e86b478a5da44751923276f8d08c296b1c9434796882e22f5b4",
+          "sourceHash": "cf5bf97566d126f7967c2d2304ba3a96e7818b020c18304e1ce121b0e0827d18",
           "installedHash": "5cc61a24817f3e86b478a5da44751923276f8d08c296b1c9434796882e22f5b4"
         },
         {
@@ -273,14 +273,14 @@
           "source": "packages/ui-registry/src/form/form-context.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/form/form-context.tsx",
           "installed": "src/shared/ui/web-kit/form/form-context.tsx",
-          "sourceHash": "027f4b35fa7f2f9ffff5bd5e072136045065816bfaf206527d1e6dbe3851fe4d",
+          "sourceHash": "4bb68fe6b0d14afc41abc664e1f9eb9566f98324700b82372fae9eb516cf6c85",
           "installedHash": "027f4b35fa7f2f9ffff5bd5e072136045065816bfaf206527d1e6dbe3851fe4d"
         },
         {
           "source": "packages/ui-registry/src/form/form-fields.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/form/form-fields.tsx",
           "installed": "src/shared/ui/web-kit/form/form-fields.tsx",
-          "sourceHash": "93ef8068f2b61d06b0869135d3442d1519e8e416d6370d413fab7f58fdd47dd5",
+          "sourceHash": "36e595d9dccfd900935c0ad858e2cb502f2d1ee2372547b0267ebf316fba9971",
           "installedHash": "3a5dd41aaee023b143d4f46563da51a6de3bee78cf6aade54790f09895c6b501"
         },
         {

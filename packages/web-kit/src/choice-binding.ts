@@ -27,9 +27,15 @@ export interface ChoiceBindingOptions {
   readonly messages?: { readonly loading?: string; readonly failed?: string; readonly retry?: string; readonly empty?: string };
 }
 
-/** 전체 선택지에서 찾을 수 있는 값만 표시·제출에 사용한다. 서버 검색 결과에는 적용하지 않는다. */
+const idsByNodes = new WeakMap<readonly ChoiceNode[], ReadonlySet<string>>();
+
+/** 준비된 선택지 목록을 공유하는 칸은 같은 ID 집합을 쓴다. 서버 검색 결과에는 적용하지 않는다. */
 export function normalizeChoiceValue(value: ChoiceValue, nodes: readonly ChoiceNode[]): ChoiceValue {
-  const allowed = new Set(treeLeafNodes(nodes).map((node) => node.value));
+  let allowed = idsByNodes.get(nodes);
+  if (allowed === undefined) {
+    allowed = new Set(treeLeafNodes(nodes).map((node) => node.value));
+    idsByNodes.set(nodes, allowed);
+  }
   if (Array.isArray(value)) return value.filter((id) => allowed.has(id));
   if (typeof value !== 'string') return undefined;
   return value === '' || allowed.has(value) ? value : undefined;

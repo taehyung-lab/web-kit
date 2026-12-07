@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-li
 import type { StandardSchemaV1 } from '@tanstack/react-form';
 import { afterEach, expect, it, vi } from 'vitest';
 import { RequestFailure } from '../src/failure';
+import { appendRow } from '../src/form/rows';
 import { DiscardSaveAttempt, FormRejection, useSaveForm, type SaveFormEditor, type SaveFormOptions } from '../src/form/save-form';
 
 interface Values {
@@ -28,6 +29,95 @@ const schema: StandardSchemaV1<Values, Output> = {
     },
   },
 };
+
+it('끝에 줄을 추가하면 위치가 같은 기존 칸의 상태는 다시 쓰지 않는다', async () => {
+  const values = { rows: Array.from({ length: 199 }, () => ({ name: '공연 회차' })) };
+  const { result } = renderHook(() => useSaveForm({
+    source: { id: 'new', values },
+    schema: { '~standard': { version: 1, vendor: 'test', validate: (value) => ({ value: value as typeof values }) } },
+    save: async () => {},
+  }));
+  const { form } = result.current;
+  act(() => {
+    for (const index of [0, 198]) {
+      const name = `rows[${index}].name` as const;
+      form.getFieldInfo(name);
+      form.setFieldValue(name, '편집한 회차');
+    }
+  });
+  const writes = vi.spyOn(form, 'setFieldMeta');
+  await act(() => appendRow(form, 'rows', { name: '새 회차' }));
+  expect(form.getFieldValue('rows')).toHaveLength(200);
+  expect(writes.mock.calls.map(([name]) => name).filter((name) => name.startsWith('rows['))).toEqual([]);
+  writes.mockRestore();
+});
+
+it('같은 전체 선택지는 등록한 칸과 필수 판정 사이에서 다시 훑지 않는다', () => {
+  const values = { name: 'keep', email: 'keep' };
+  const { result } = renderHook(() => useSaveForm({
+    source: { id: 'new', values },
+    schema,
+    save: async () => {},
+  }));
+  const readId = vi.fn(() => 'keep');
+  const nodes = [{ label: 'Keep', get value() { return readId(); } }];
+  act(() => {
+    result.current.registerChoice('name', nodes);
+    result.current.registerChoice('email', nodes);
+  });
+  expect(readId).toHaveBeenCalledTimes(1);
+  const raw = result.current.form.state.values;
+  expect(result.current.isRequired('name')).toBe(true);
+  expect(result.current.isRequired('email')).toBe(false);
+  expect(readId).toHaveBeenCalledTimes(1);
+  expect(result.current.form.state.values).toBe(raw);
+});
+
+it('원본 값을 편집하지 않아도 전체 선택지 변경 뒤 필수 표시가 달라진다', () => {
+  const values = { name: 'first', email: '' };
+  const byChoice: StandardSchemaV1<Values> = {
+    '~standard': {
+      version: 1,
+      vendor: 'test',
+      validate: (value) => {
+        const input = value as Values;
+        return input.name && !input.email
+          ? { issues: [{ path: ['email'], message: 'required' }] }
+          : { value: input };
+      },
+    },
+  };
+  const { result } = renderHook(() => useSaveForm({
+    source: { id: 'new', values },
+    schema: byChoice,
+    save: async () => {},
+  }));
+  act(() => { result.current.registerChoice('name', [{ value: 'first', label: '처음' }]); });
+  expect(result.current.isRequired('email')).toBe(true);
+  act(() => { result.current.registerChoice('name', [{ value: 'second', label: '변경' }]); });
+  expect(result.current.isRequired('email')).toBe(false);
+  expect(result.current.form.state.values.name).toBe('first');
+  expect(result.current.isDirty).toBe(false);
+});
+
+it('선택지 밖 값이 있어도 같은 상태의 필수 판정을 재사용한다', () => {
+  const values = { name: 'old', email: '' };
+  const validate = vi.fn((input: unknown) => {
+    const values = input as Values;
+    return schema['~standard'].validate({ ...values, name: values.name ?? '' });
+  });
+  const countingSchema = { '~standard': { ...schema['~standard'], validate } };
+  const { result } = renderHook(() => useSaveForm({
+    source: { id: 'new', values },
+    schema: countingSchema,
+    save: async () => {},
+  }));
+  act(() => { result.current.registerChoice('name', [{ value: 'new', label: '새 선택지' }]); });
+  validate.mockClear();
+  expect(result.current.isRequired('name')).toBe(true);
+  expect(result.current.isRequired('name')).toBe(true);
+  expect(validate).toHaveBeenCalledTimes(1);
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

@@ -74,6 +74,9 @@ importers:
 
   packages/web-kit:
     dependencies:
+      '@tanstack/store':
+        specifier: 0.11.2
+        version: 0.11.2
       tabbable:
         specifier: 6.3.0
         version: 6.3.0

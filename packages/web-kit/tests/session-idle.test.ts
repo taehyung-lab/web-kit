@@ -137,6 +137,24 @@ describe('연결', () => {
     expect(session.current()).not.toBeNull();
     expect(idle.state().deadline).toBe(deadline);
   });
+
+  it('로그인과 함께 저장된 첫 마감(initialDeadline)은 이전 세션 표식이 남아 있어도 복원한다', () => {
+    const session = createSession<Creds>({ store: memoryStore(), reissue: vi.fn() });
+    session.start({ accessToken: 't' });
+    const sessionId = session.current()!.sessionId;
+    const at = Date.now() + 20 * 60_000;
+    localStorage.setItem(`${KEY}:current-session`, JSON.stringify('previous-session'));
+    const idle = createIdleTimer({
+      session,
+      key: KEY,
+      policy,
+      extend: async () => null,
+      initialDeadline: (id) => (id === sessionId ? { at, source: 'server' } : undefined),
+    });
+    cleanups.push(idle.stop);
+    idle.start();
+    expect(idle.state()).toMatchObject({ deadline: at, deadlineSource: 'server' });
+  });
 });
 
 describe('마감은 로그인과 서버 연장만 바꾼다(일반 응답·재발급·경고 안 조작은 늘리지 않는다)', () => {

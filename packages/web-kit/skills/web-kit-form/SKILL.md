@@ -109,6 +109,7 @@ headless는 화면 배치 없이 상태와 연결 함수만 쓰는 방식이다.
 연락처·회차처럼 줄을 늘렸다 줄이는 입력은 항상 `Form.Array`(부품 없이 쓰면 `FormArrayField`)로 만든다. 폼 라이브러리의 배열 필드(`mode="array"`)를 직접 조립하지 않는다.
 
 - 줄 작업은 `rows.append`·`rows.remove`·`rows.move(from, to)`로 한다. 부품 밖(headless 화면)에서는 `/form`의 `appendRow`·`removeRow`·`moveRow(form, path, …)`를 이벤트 처리 안에서 부른다. TanStack의 `pushFieldValue`·`removeFieldValue`·`moveFieldValues`를 직접 쓰지 않는다: 중첩 배열에서 경로의 첫 번호(바깥 줄)를 바꿔 다른 줄의 오류를 옮기고, 줄 key가 고정된 화면에서는 다시 마운트되는 칸이 옮긴 오류를 지운다.
+- 새 줄과 함께 다른 칸을 바꾸면 `appendRow(form, path, row, [{ field, value }])`로 두 값을 같은 변경에 담는다. 프로젝트가 연결할 값을 정하고, 키트가 참조 판정 뒤 저장소에 함께 반영한다.
 - 키트 줄 작업 뒤에는 칸 오류(클라이언트·서버)가 각자 줄을 따라간다(중첩 배열 포함). 저장 중에 줄을 지우거나 옮긴 뒤 온 서버 필드 오류는 제출한 그 줄의 지금 위치에 붙고, 그 줄이 지워졌으면 칸 대신 폼 한 줄(`unattachedFieldErrors`)로 간다. 줄 정체성은 키트 줄 작업 기록으로 판단한다(값 안의 key로 추측하지 않는다).
 - React key는 값 안의 줄 식별(예: 새 줄을 만들 때 넣은 `key`)을 쓴다.
 

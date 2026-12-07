@@ -1,6 +1,6 @@
 {
   "name": "@boosterlab/web-kit",
-  "version": "12.0.0-rc.7",
+  "version": "12.0.0-rc.8",
   "private": true,
   "type": "module",
   "sideEffects": [
@@ -47,7 +47,8 @@
     "./testing/fixtures/combinations": "./src/testing/combination-fixtures.tsx",
     "./structure": "./tools/structure/index.mjs",
     "./progress": "./src/full-page-progress.ts",
-    "./lifetime": "./src/lifetime.ts"
+    "./lifetime": "./src/lifetime.ts",
+    "./booster-backend": "./src/booster-backend.ts"
   },
   "files": [
     "src",
@@ -145,6 +146,7 @@
     }
   },
   "dependencies": {
+    "@tanstack/store": "0.11.2",
     "tabbable": "6.3.0"
   },
   "bin": {
