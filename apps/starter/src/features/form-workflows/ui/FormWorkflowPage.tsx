@@ -1,4 +1,5 @@
 // 파일 책임: 작성 예제 화면. 칸·줄·선택 배치를 그린다. 게시·임시 저장과 게시 후 조회는 작성 flow가 맡는다.
+import { useSelector } from '@tanstack/react-form';
 import { Button } from '@/shared/ui/button';
 import { useTranslation } from 'react-i18next';
 import { Form } from '@/shared/ui/web-kit/form/form';
@@ -11,6 +12,8 @@ const F = Form.of<WorkflowValues>();
 export function FormWorkflowPage() {
   const { t } = useTranslation();
   const { editor, notice } = useWorkflowForm();
+  // 저장 폼 화면은 값이 바뀔 때마다 다시 그려지지 않는다. 선택지로 쓰는 줄 이름은 직접 구독한다.
+  const items = useSelector(editor.form.store, (state) => state.values.items);
   return (
     <div className="flex flex-col gap-5">
       <h1>{t('workflows.title')}</h1>
@@ -47,7 +50,7 @@ export function FormWorkflowPage() {
         <F.Choice
           name="selected"
           label={t('workflows.selected')}
-          nodes={editor.form.state.values.items.map((item) => ({ value: item.id, label: item.name }))}
+          nodes={items.map((item) => ({ value: item.id, label: item.name }))}
         />
         <F.Failure />
         <div className="flex flex-wrap items-center gap-2">

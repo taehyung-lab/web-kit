@@ -49,7 +49,7 @@ export function checkRetryConformance({ RetryRegion }: { RetryRegion: typeof Ret
   });
 }
 /** 기본 버튼의 암묵 제출 방지와 입력·체크 속성을 검사한다. */
-export function checkInputsConformance({ Button, Input, Checkbox }: Pick<typeof Inputs, 'Button' | 'Input' | 'Checkbox'>, target: ConformanceTarget) {
+export function checkInputsConformance({ Button, Input, Checkbox, CheckboxLabel }: Pick<typeof Inputs, 'Button' | 'Input' | 'Checkbox' | 'CheckboxLabel'>, target: ConformanceTarget) {
   afterEach(cleanup);
   it(conformanceTitle('inputs-unit', target, '기본 type과 입력 접근성 속성'), () => {
     render(<><Button>작업</Button><Input aria-label="입력" required disabled /><Checkbox aria-label="체크" indeterminate /></>);
@@ -57,6 +57,21 @@ export function checkInputsConformance({ Button, Input, Checkbox }: Pick<typeof 
     expect(screen.getByRole('textbox').hasAttribute('required')).toBe(true);
     expect(screen.getByRole('textbox').hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('checkbox').getAttribute('aria-checked')).toBe('mixed');
+  });
+  it(conformanceTitle('inputs-checkbox-label', target, '체크박스+글자: 글자를 눌러도 체크가 바뀌고 체크박스가 id·이름·오류 연결을 받는다. 잠기면 바뀌지 않는다'), () => {
+    const change = vi.fn();
+    const view = render(<><CheckboxLabel id="pick" label="멜론" checked={false} aria-invalid aria-describedby="pick-error" onCheckedChange={change} /><p id="pick-error">오류</p></>);
+    const box = screen.getByRole('checkbox', { name: '멜론' });
+    expect(box.id).toBe('pick');
+    expect(box.tagName).toBe('BUTTON');
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect(box.getAttribute('aria-describedby')).toBe('pick-error');
+    screen.getByText('멜론').click();
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(change.mock.calls[0]?.[0]).toBe(true);
+    view.rerender(<CheckboxLabel id="pick" label="멜론" checked={false} disabled onCheckedChange={change} />);
+    screen.getByText('멜론').click();
+    expect(change).toHaveBeenCalledTimes(1);
   });
 }
 /** 진행 문구가 상태 영역에 전달되는지 검사한다. */

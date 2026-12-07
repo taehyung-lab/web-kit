@@ -234,7 +234,20 @@ export function Choice(props: ChoiceProps) {
     };
     const parts = (
       <div className="flex flex-wrap items-center gap-2">
-        <ComboboxInput {...control} showTrigger={false} disabled={disabled}>
+        <ComboboxInput
+          {...control}
+          showTrigger={false}
+          disabled={disabled}
+          onKeyDown={(event) => {
+            // 목록이 닫힌 채 누른 Esc를 Base UI는 '선택 지우기'로 처리한다. 값을 지우는 길은 지우기 버튼(clearLabel)과
+            // 입력 비우기뿐이므로 그 처리만 막는다. Esc는 그대로 위로 전해져 대화창 닫기 같은 바깥 동작은 남는다.
+            if (
+              event.key === 'Escape' &&
+              event.currentTarget.getAttribute('aria-expanded') !== 'true'
+            )
+              event.preventBaseUIHandler();
+          }}
+        >
           <InputGroupAddon align="inline-end">
             <InputGroupButton
               size="icon-xs"

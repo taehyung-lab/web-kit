@@ -130,12 +130,14 @@ test('항목 자체가 사라진 갱신도 제거로 분류한다', () => fixtur
 function runFixture(run) {
   const dir = mkdtempSync(join(tmpdir(), 'web-kit-run-'));
   const write = (path, value) => { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), typeof value === 'string' ? value : JSON.stringify(value)); };
-  const title = '[web-kit:inputs-unit|' + version + '|v' + version + '|commit] contract';
+  // inputs 항목이 요구하는 검사를 모두 통과한 보고서(요구 목록은 requirements.json이 정한다).
+  const { ids } = JSON.parse(readFileSync(new URL('../packages/web-kit/src/testing/requirements.json', import.meta.url), 'utf8')).inputs;
+  const passed = ids.map((id) => ({ fullName: '[web-kit:' + id + '|' + version + '|v' + version + '|commit] contract', status: 'passed' }));
   write('inputs.test.tsx', '// current connection\n');
   write('index.html', '<div id="root"></div>');
   write('package.json', { name: 'fixture' }); write('pnpm-lock.yaml', 'lock\n');
   write('registry-installation.json', { version, sourceRef: 'v' + version, sourceCommit: 'commit', schemaVersion: 1, items: [{ name: 'inputs', files: [{ source: 'checks/inputs.test.tsx', installed: 'inputs.test.tsx', installedHash: digest('// current connection\n') }] }] });
-  write('unit.mjs', 'import { writeFileSync } from "node:fs"; writeFileSync("unit.json", ' + JSON.stringify(JSON.stringify({ success: true, testResults: [{ assertionResults: [{ fullName: title, status: 'passed' }] }] })) + ');\n');
+  write('unit.mjs', 'import { writeFileSync } from "node:fs"; writeFileSync("unit.json", ' + JSON.stringify(JSON.stringify({ success: true, testResults: [{ assertionResults: passed }] })) + ');\n');
   write('browser.mjs', 'import { writeFileSync } from "node:fs"; writeFileSync("browser.json", \'{"suites":[],"errors":[]}\');\n');
   write('web-kit.check.json', { inputs: ['index.html', 'inputs.test.tsx', 'unit.mjs', 'browser.mjs', 'package.json', 'pnpm-lock.yaml'], unit: [process.execPath, 'unit.mjs'], browser: [process.execPath, 'browser.mjs'] });
   const options = { root: dir, configPath: join(dir, 'web-kit.check.json'), installationPath: join(dir, 'registry-installation.json'), unitPath: join(dir, 'unit.json'), browserPath: join(dir, 'browser.json'), receiptPath: join(dir, 'run.json') };
