@@ -25,7 +25,7 @@ import { CheckboxLabel } from '../checkbox-label';
 import { SelectBox } from '../select-box';
 import { Textarea } from '@/shared/ui/textarea';
 import { FieldFrame, type FieldControlProps } from './field';
-import { errorClass, useFormContext } from './form-context';
+import { errorClass, useFormContext, useFormFieldContext } from './form-context';
 
 /** 필드 하나의 공통 속성. */
 export interface FormFieldProps {
@@ -58,7 +58,7 @@ export function Field<V = unknown>({
   readonly labelTarget?: 'control' | 'group';
   readonly children: (control: FormControl<V>, labelId: string) => ReactNode;
 }) {
-  const { editor, formatError } = useFormContext();
+  const { editor, formatError } = useFormFieldContext();
   const binding = useFormFieldBinding(editor, name, disabled);
   const isRequired = binding.required;
   if (!binding.visible) return null;
@@ -160,7 +160,7 @@ export function Choice({
     readonly status?: OptionsStatus;
     readonly onRetry?: () => void;
   }) {
-  const { editor } = useFormContext();
+  const { editor } = useFormFieldContext();
   useFormChoiceBinding(
     editor,
     name,
@@ -238,7 +238,7 @@ export function Text({
   /** 입력 칸 자체의 크기·모양(기본 클래스 뒤에 합친다). 라벨·오류·접근성 연결은 바꾸지 않는다. */
   readonly controlClassName?: string;
 }) {
-  const { copy } = useFormContext();
+  const { copy } = useFormFieldContext();
   return (
     <Field<string> {...field}>
       {({ value, change, blur, ...control }) => {
@@ -288,7 +288,7 @@ export function TextArea({
   readonly maxLength?: number;
   readonly showCount?: boolean;
 }) {
-  const { copy } = useFormContext();
+  const { copy } = useFormFieldContext();
   return (
     <Field<string> {...field}>
       {({ value, change, blur, ...control }) => {
@@ -343,7 +343,7 @@ export function Select({
   /** 입력 칸 자체의 크기·모양(기본 클래스 뒤에 합친다). 라벨·오류·접근성 연결은 바꾸지 않는다. */
   readonly controlClassName?: string;
 }) {
-  const { copy } = useFormContext();
+  const { copy } = useFormFieldContext();
   const retry = useOptionsRetryFocus(onRetry);
   return (
     <Field<unknown> {...field} labelTarget={status === 'ready' ? 'control' : 'group'}>
@@ -441,7 +441,7 @@ export function Checkbox({
   onChange,
   ...field
 }: FormFieldProps & { readonly onChange?: (checked: boolean) => void }) {
-  const { editor, formatError } = useFormContext();
+  const { editor, formatError } = useFormFieldContext();
   const binding = useFormFieldBinding(editor, field.name, field.disabled === true);
   const id = editor.fieldId(field.name);
   if (!binding.visible) return null;
@@ -482,7 +482,7 @@ export function Checkbox({
  * 다른 칸 오류·재마운트·대화창·저장 실패 뒤에도 고른 File은 폼 값에 그대로 남는다. 업로드는 프로젝트 save가 한다.
  */
 export function FileField({ accept, ...field }: FormFieldProps & { readonly accept?: string }) {
-  const { copy } = useFormContext();
+  const { copy } = useFormFieldContext();
   return (
     <Field<FormFileValue> {...field}>
       {({ value, change, blur, ...control }) => {
@@ -541,7 +541,7 @@ export function ArrayField({
   readonly maxItems?: number;
   readonly children: (rows: FormArrayRows<never>) => ReactNode;
 }) {
-  const { editor } = useFormContext();
+  const { editor } = useFormFieldContext();
   const binding = useFormFieldBinding(editor, name);
   if (!binding.visible) return null;
   return (

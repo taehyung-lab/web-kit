@@ -1,5 +1,5 @@
 // 파일 책임: 발행 후보 커밋 뒤 starter를 그 커밋에 맞춘다(설치 기록 다시 만들기 → starter:sync). 커밋은 하지 않는다.
-// 순서: 패키지·registry 변경 커밋 → pnpm release:candidate → pnpm starter:check → "chore(release)" 커밋 → PR.
+// 순서: 패키지·registry 변경 커밋 → (registry UI를 바꿨으면 node scripts/starter-copies.mjs --write) → pnpm release:candidate → pnpm starter:check → "chore(release)" 커밋 → PR.
 // 설치 기록은 원본 커밋을 담으므로, 후보 변경이 커밋되지 않았으면 멈춘다(기록이 "modified"로 남는다).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -17,6 +17,8 @@ try {
   const dirty = execFileSync('git', ['status', '--porcelain', '--', ...SOURCE_PATHS], { cwd: root, encoding: 'utf8' }).trim();
   if (dirty) throw new Error(`후보 변경이 커밋되지 않았습니다. 먼저 커밋하세요:\n${dirty}`);
   const version = JSON.parse(readFileSync(join(root, 'packages/web-kit/package.json'), 'utf8')).version;
+  // 설치 기록은 지금 원본의 지문을 담으므로, 복사본이 원본보다 뒤처진 채 기록하면 낡은 복사본이 최신으로 기록된다. 먼저 막는다.
+  run(process.execPath, ['scripts/starter-copies.mjs']);
   // 저장소의 현재 CLI를 쓴다(starter에 설치된 이전 tarball의 CLI가 아니라). 항목은 기존 기록 그대로다.
   run(process.execPath, ['packages/web-kit/bin/registry.mjs', 'record', '--source', '.', '--project', 'apps/starter', '--update']);
   const record = JSON.parse(readFileSync(join(root, 'apps/starter/registry-installation.json'), 'utf8'));

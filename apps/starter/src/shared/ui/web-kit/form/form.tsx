@@ -4,7 +4,7 @@
 import { FormBindingProvider, useFormRootBinding } from '@boosterlab/web-kit/form';
 import type { FormArrayRows, FormFileValue } from '@boosterlab/web-kit/form';
 import type { DeepKeys, DeepValue } from '@tanstack/react-form';
-import type { FormHTMLAttributes, ReactNode } from 'react';
+import { useMemo, type FormHTMLAttributes, type ReactNode } from 'react';
 import { cn } from 'cn';
 import { ConfirmDialog } from '../dialog';
 import {
@@ -87,6 +87,8 @@ export type FormProps<E extends AnyEditor> = {
  * 저장 확인창·저장 완료 확인창·참조 정리 확인창은 Form이 그린다(화면이 따로 배치하지 않는다).
  * protect={false}는 로그인처럼 이탈을 묻지 않는 제품 예외에만 쓴다.
  */
+const noFailureCopy = () => undefined;
+
 function FormRoot<E extends AnyEditor>(props: FormProps<E>) {
   const {
     editor,
@@ -108,11 +110,15 @@ function FormRoot<E extends AnyEditor>(props: FormProps<E>) {
     formProps: binding,
     formatError: resolvedFormatError,
   } = useFormRootBinding(editor, protect, formatError ?? defaults.formatError);
-  const value: FormContextValue = {
-    copy: { ...defaults.messages, ...messages },
-    renderFailure: renderFailure ?? defaults.renderFailure ?? (() => undefined),
-    formatError: resolvedFormatError,
-  };
+  const failureCopy = renderFailure ?? defaults.renderFailure ?? noFailureCopy;
+  const value = useMemo<FormContextValue>(
+    () => ({
+      copy: { ...defaults.messages, ...messages },
+      renderFailure: failureCopy,
+      formatError: resolvedFormatError,
+    }),
+    [defaults.messages, messages, failureCopy, resolvedFormatError]
+  );
   return (
     <FormBindingProvider editor={editor} submitOrigin={submitOrigin}>
       <FormContext.Provider value={value}>

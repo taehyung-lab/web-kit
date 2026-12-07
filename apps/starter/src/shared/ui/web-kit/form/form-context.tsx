@@ -1,5 +1,5 @@
 // 파일 책임: 폼 부품이 함께 읽는 문구·앱 기본값(FormDefaults)·폼 context와 확인창 내용 타입. 다른 폼 파일은 여기만 아래 층으로 읽는다(순환 없음).
-import { useFormBinding, type SaveFormEditor } from '@boosterlab/web-kit/form';
+import { useFormBinding, useFormFieldEditor, type SaveFormEditor } from '@boosterlab/web-kit/form';
 import { createContext, useContext, type ReactNode } from 'react';
 
 /** 폼 기본 문구 전체. 키트에 문구가 늘면 이 타입이 늘어 FormDefaults에 넘기는 값의 타입 검사가 실패한다(빠진 문구를 조용히 채우지 않는다). */
@@ -102,6 +102,13 @@ export function useFormContext() {
   const value = useContext(FormContext);
   if (value === undefined) throw new Error('Form parts require <Form editor>');
   return { ...value, ...useFormBinding() };
+}
+
+export function useFormFieldContext() {
+  const value = useContext(FormContext);
+  if (value === undefined) throw new Error('Form parts require <Form editor>');
+
+  return { ...value, editor: useFormFieldEditor() };
 }
 
 /** 오류 문구 한 줄의 표시 클래스. 여러 폼 파일이 같은 모양을 쓴다. */
