@@ -127,6 +127,8 @@ E1(401이 업무 실행 전인가), E2(일반·재발급 요청의 status·resul
 
 Spring 봉투 서버는 `/http`의 `springEnvelope(results)`를 `response`에 전달한다. 이 선택 부품은 2xx에서 `header.resultCode` 200만 성공으로 보고 `data`를 풀며, 봉투가 아니면 contract로 거절한다. 다른 resultCode는 business로 분류하고, 2xx 밖 응답도 `(status, code)` 결과 코드 표의 종류·messageKey·endsSession을 적용한다. 표에 없는 실패는 HTTP 상태로 분류한다. 둘째 인자 `{ detailCode }`로 응답 본문에서 프로젝트 세부 코드를 읽는 규칙(`(body) => string | undefined`)을 주면 실패의 `detailCode`에 싣는다. 세부 코드는 결과 코드 표의 종류·messageKey를 바꾸지 않으며, 세부 코드로 문구를 고르려고 `read` 결과의 messageKey를 덮어쓰지 않는다. `readEnvelope`·`toRequestFailure`는 이 부품의 낮은 수준 해석 도우미이고 같은 선택 입력을 받는다.
 
+BoosterLab 백엔드를 쓰는 프로젝트는 공통 결과 코드(2000·2100·2110·2210·2220·4001~4004·4102·4103·4300·4301·5100)를 직접 옮겨 적지 않고 `/booster-backend`의 선택 부품을 쓴다. `createResultCodeTable(boosterResultRows((name) => 문구키))`가 행을 만들고, `boosterReissueEndCodes((name) => 문구키)`가 `createSession`의 `reissueEnd.codes`가 된다. `BOOSTER_RESULT.NOT_EXIST` 같은 이름으로 `RequestFailure.code`를 비교한다. 이름별 문구 키·세부 코드(`data.code`)·번역 문구·화면 표시는 프로젝트가 정하며, 같은 결과 코드(세부 코드 없음 포함)도 업무마다 다르게 보일 수 있다. 프로젝트가 행을 더하거나 바꿀 때는 같은 `(status, code)` 중복을 표 생성이 거절한다. 다른 서버는 이 입구를 쓰지 않는다.
+
 요청은 실제 데이터 타입을 넘기는 `http.requestData<T>` 또는 메타도 받는 `requestWithResponse<T>`를 쓴다. 생성된 Spring 봉투 타입을 받는 orval mutator는 같은 `/http` 입구의 `SpringEnvelopeData<T>`로 타입을 고른 뒤 `http.requestData<SpringEnvelopeData<T>>(config, options)`로 연결한다. 일반 데이터의 `data` 속성은 `requestData`가 그대로 보존한다.
 
 사용자 정의 `response.read`는 성공 값 또는 `RequestFailure`를 반환한다. 응답 형식이 잘못되어도 실패 값을 반환하며 예외를 던지지 않는다. 키트는 반환된 실패의 상태 코드와 요청 식별자를 실제 HTTP 응답 값으로 맞추므로 응답 본문이 재발급 여부를 바꿀 수 없다.

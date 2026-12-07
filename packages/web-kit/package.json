@@ -47,7 +47,8 @@
     "./testing/fixtures/combinations": "./src/testing/combination-fixtures.tsx",
     "./structure": "./tools/structure/index.mjs",
     "./progress": "./src/full-page-progress.ts",
-    "./lifetime": "./src/lifetime.ts"
+    "./lifetime": "./src/lifetime.ts",
+    "./booster-backend": "./src/booster-backend.ts"
   },
   "files": [
     "src",
