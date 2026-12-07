@@ -2,6 +2,7 @@
 // 회차 줄은 Form.Array(추가·삭제·위/아래 이동), 좌석도는 Form.File, 판매처 키는 Form.Dialog 안의 자기 저장 폼(use-vendor-keys-form)이다.
 // 회차·판매처 키는 접을 수 있는 구역(Form.Section fields)이라 닫힌 구역의 오류는 제출 뒤 펼쳐지고 그 칸에 포커스한다.
 // 저장(좌석도 업로드 → 등록)과 완료 뒤 이동은 등록 flow가 맡는다. 공연 폼 전체를 옮긴 것은 아니다.
+import { useSelector } from '@tanstack/react-form';
 import { Button } from '@/shared/ui/button';
 import { Form } from '@/shared/ui/web-kit/form/form';
 import { useState } from 'react';
@@ -18,7 +19,8 @@ export function ShowCreatePage() {
   const { t } = useTranslation();
   const [keysOpen, setKeysOpen] = useState(false);
   const { editor } = useShowCreate();
-  const vendorKeys = editor.form.state.values.vendorKeys;
+  // 저장 폼 화면은 값이 바뀔 때마다 다시 그려지지 않는다. 화면에 보이는 예매처 키는 직접 구독한다.
+  const vendorKeys = useSelector(editor.form.store, (state) => state.values.vendorKeys);
   return (
     <div className="flex flex-col gap-5">
       <h1>{t('shows.createTitle')}</h1>

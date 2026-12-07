@@ -20,9 +20,8 @@ import {
 } from 'react';
 import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
-import { Checkbox as CheckboxInput } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { CheckboxLabel } from '../checkbox-label';
 import { SelectBox } from '../select-box';
 import { Textarea } from '@/components/ui/textarea';
 import { FieldFrame, type FieldControlProps } from './field';
@@ -452,24 +451,19 @@ export function Checkbox({
         const message = field.disabled ? undefined : formatError(state.state.meta.errors);
         return (
           <div data-slot="form-field" className="grid content-start gap-2">
-            <Label htmlFor={id} className="font-normal">
-              {/* 체크박스 자체(button)가 id를 받아 라벨 연결·오류 포커스가 보이는 요소로 간다. */}
-              <CheckboxInput
-                nativeButton
-                render={<button type="button" />}
-                id={id}
-                name={field.name}
-                disabled={field.disabled}
-                aria-invalid={message !== undefined}
-                aria-describedby={message === undefined ? undefined : `${id}-error`}
-                checked={state.state.value === true}
-                onBlur={state.handleBlur}
-                onCheckedChange={(checked) => {
-                  binding.change(checked, state.handleChange, () => onChange?.(checked));
-                }}
-              />
-              {field.label}
-            </Label>
+            <CheckboxLabel
+              label={field.label}
+              id={id}
+              name={field.name}
+              disabled={field.disabled}
+              aria-invalid={message !== undefined}
+              aria-describedby={message === undefined ? undefined : `${id}-error`}
+              checked={state.state.value === true}
+              onBlur={state.handleBlur}
+              onCheckedChange={(checked) => {
+                binding.change(checked, state.handleChange, () => onChange?.(checked));
+              }}
+            />
             {message === undefined ? null : (
               <p id={`${id}-error`} role="alert" className={errorClass}>
                 {message}

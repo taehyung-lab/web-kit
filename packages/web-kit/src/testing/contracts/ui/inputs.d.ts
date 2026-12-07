@@ -7,3 +7,13 @@ export declare const Button: ComponentType<{ readonly children?: ReactNode }>;
 export declare const Input: ComponentType<{ readonly 'aria-label'?: string; readonly required?: boolean; readonly disabled?: boolean }>;
 /** 체크박스. 일부 선택은 indeterminate로 다룬다. */
 export declare const Checkbox: ComponentType<{ readonly 'aria-label'?: string; readonly indeterminate?: boolean }>;
+/** 체크박스와 그 옆 글자 한 묶음(registry inputs의 CheckboxLabel). 글자를 눌러도 체크가 바뀌고, 체크박스가 id를 받는다. */
+export declare const CheckboxLabel: ComponentType<{
+  readonly label: ReactNode;
+  readonly id?: string;
+  readonly checked?: boolean;
+  readonly disabled?: boolean;
+  readonly 'aria-invalid'?: boolean;
+  readonly 'aria-describedby'?: string;
+  readonly onCheckedChange?: (checked: boolean) => void;
+}>;

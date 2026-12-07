@@ -19,8 +19,9 @@ description: 등록·수정·대화창 폼의 저장·저장 뒤 추가 작업·
 
 앱 맨 위 한 곳에 registry `dialog`의 `DialogDefaults labels`와 registry `form`의 `FormDefaults`(`messages`·선택 `formatError`·`renderFailure`)를 두고, `FormGuard messages`를 앱(Router 안)에 한 번 둔다(아래 「앱 기본 문구」). 복사본은 `/form`의 `useFormGuardBinding`과 `FormGuardProvider`, `useFormRootBinding`과 `FormBindingProvider`로 연결한다. 화면의 flow가 `const editor = useSaveForm({...})`를 만들어 돌려주고, 화면은 `<Form editor={editor}>` 안에 부품을 원하는 배치로 둔다. 각 부품은 같은 편집 상태를 context로 읽어서, 칸·버튼·오류 줄의 위치를 바꿔도 저장·검증·focus 연결을 다시 쓰지 않는다. 칸 이름을 값 타입으로 좁히려면 `const F = Form.of<Values>()`로 같은 부품을 쓴다.
 
-- 칸: `Form.Text`·`TextArea`·`Select`·`Checkbox`·`File`·`Array`. 입력을 프로젝트 부품으로 바꿀 때는 `Form.Field`의 render 함수가 받는 `control`(id·aria·value·change·blur)을 그 입력에 건다. 값·검증·오류 표시·첫 오류 focus는 그대로 남는다.
+- 칸: `Form.Text`·`TextArea`·`Select`·`Checkbox`·`File`·`Array`. 입력을 프로젝트 부품으로 바꿀 때는 `Form.Field`의 render 함수가 받는 `control`(id·aria·value·change·blur)을 그 입력에 건다. 값·검증·오류 표시·첫 오류 focus는 그대로 남는다. 체크박스와 옆 글자는 registry `inputs`의 `CheckboxLabel`(글자를 눌러도 체크가 바뀌고 체크박스가 id를 받는다)로 그린다. `Form.Checkbox`도 같은 부품이다. 값이 boolean 하나가 아닌 칸(체크와 함께 다른 값을 바꾸는 칸)은 `Form.Field`에 `labelTarget="group"`을 주고 control의 id·aria·blur와 값 변경을 `CheckboxLabel`에 건다. 체크박스 이름은 `CheckboxLabel`의 글자가 정한다.
 - 필수 표시(별표·`aria-required`)의 출처는 schema 하나다. 칸마다 `required`를 적지 않는다. 키트는 지금 값에서 그 칸만 비운 값(문자열 '', 목록 [], 체크 false, 파일 비어 있음)을 schema로 검증해 그 칸에 오류가 나면 필수로 본다(`editor.isRequired`). 그래서 다른 칸 값에 따른 조건부 필수도 같은 규칙에서 나온다. 단, 그런 규칙은 다른 칸 오류가 있어도 돌게 쓴다(zod 4: 객체 `superRefine(fn, { when: () => true })`). 기본값이면 다른 칸이 비어 있는 동안 규칙이 건너뛰어져 별표가 빠진다.
+- 값이 바뀔 때 키트가 하는 일은 칸 수만큼 늘지 않는다. `useSaveForm`을 부른 화면은 값이 바뀔 때마다 다시 그려지지 않고(고친 상태·고치면 지우는 실패·조건 칸의 보임이 바뀔 때만), 칸은 자기 값을 스스로 구독한다. 필수 판정은 값이 있는 칸만 그 칸을 비운 검증을 하고, 이미 빈 칸은 지금 값 검증 하나를 함께 쓴다. 칸을 떠나기만 하면(값은 그대로) 다시 검증하지 않는다. 그래서 화면에서 입력 값을 읽어 그리는 부분은 `useSelector(editor.form.store, (state) => state.values.x)`처럼 필요한 값만 구독한다. 렌더 중에 `editor.form.state.values`를 직접 읽으면 값이 바뀌어도 다시 그려지지 않는다.
 - 고칠 수 없는 칸(`disabled`)은 오류를 숨긴다. 서버 필드 오류가 그 칸으로 대응되면 칸에 붙은 것으로 세지 않고 폼 한 줄(`Form.Failure`)로 알린다.
 - `Form.Text`·`TextArea`의 `maxLength`는 길어지는 편집만 거부한다(한글 조합 커밋도). 서버가 준 초과 초기값은 줄일 수 있다. `showCount`면 글자 수를 보인다.
 - `Form.Select`는 값이 비었을 때만 빈 선택지(`placeholder`)를 둔다. 서버 선택지는 `status`('loading'·'ready'·`{ failure }`)와 `onRetry`로 그 칸 자리에 불러오는 중·실패·다시 시도를 보인다. `onChange`는 사용자가 고른 직후에만 불린다(함께 비울 값).
@@ -177,7 +178,7 @@ registry 항목을 채택하면 함께 설치한 검사 연결 파일을 자기 
 
 저장 요청 변환과 후속 처리는 `saveProduct`처럼 책임을 드러내는 이름 있는 함수로 연결한다. 한 줄 값 선택·인자 전달까지 별도 함수로 만들지는 않는다. 화면 배치, 업무 연결, 반복 UI는 책임에 따라 분리하고 파일 개수를 강제하지 않는다.
 
-`Choice`의 단일 선택 해제는 `clearLabel`을 지정했을 때만 제공한다. `placeholder`만으로 해제를 허용하지 않는다. 서버 검색 함수가 다시 만들어져도 진행 중 검색은 유지한다. 검색 범위가 상위 값에 따라 달라지면 `searchKey`에 해당 원시 값 배열을 전달해 이전 검색을 취소하고 다시 조회한다.
+`Choice`의 단일 선택 해제는 `clearLabel`을 지정했을 때만 제공한다. `placeholder`만으로 해제를 허용하지 않는다. 검색 상자(`appearance="search"`)는 목록이 닫힌 채 Esc를 눌러도 고른 값을 지우지 않는다(단일·다중 모두). 지우는 길은 해제 버튼과 입력 비우기다. Esc는 위로 전해져 대화창 닫기 같은 바깥 동작에 쓰인다. 서버 검색 함수가 다시 만들어져도 진행 중 검색은 유지한다. 검색 범위가 상위 값에 따라 달라지면 `searchKey`에 해당 원시 값 배열을 전달해 이전 검색을 취소하고 다시 조회한다.
 
 ## 같은 폼의 두 번째 저장
 

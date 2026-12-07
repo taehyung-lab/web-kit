@@ -292,7 +292,7 @@ export function useSaveForm<
   const [asking, setAsking] = useState<{ readonly token: object; readonly count: number } | undefined>(undefined);
 
   const choices = useRef(new Map<string, { token: object; nodes: readonly ChoiceNode[] }>());
-  const [, updateChoices] = useState(0);
+  const [choicesVersion, updateChoices] = useState(0);
   /** 원본 값은 그대로 두고 현재 전체 선택지에 맞춘 표시·검증·제출 값을 계산한다. */
   function projectChoices(input: TInput): TInput {
     let next = input;
@@ -359,24 +359,60 @@ export function useSaveForm<
     options.references ?? [],
     () => submission.current === undefined && stageRef.current.kind === 'idle',
   );
-  const values = useSelector(form.store, (state) => state.values);
+  // 값 전체를 구독하지 않는다. 이 hook을 부른 화면이 글자마다 다시 그려지면 그 아래 칸이 모두 다시 그려진다(칸 수만큼의 일).
+  // 화면이 읽는 판정(고친 상태·고치면 지우는 실패)만 골라, 판정이 바뀔 때만 다시 그린다. 칸은 자기 값을 스스로 구독한다.
+  const isDirty = useSelector(form.store, (state) => !evaluate(project(state.values), projectChoices(baseline)));
+  const rejectionEdited = useSelector(
+    form.store,
+    (state) => rejection?.clearWhenEdited !== undefined && !evaluate(state.values, rejection.clearWhenEdited.submitted),
+  );
+  const completionRejectionEdited = useSelector(
+    form.store,
+    (state) =>
+      completionRejection?.clearWhenEdited !== undefined && !evaluate(state.values, completionRejection.clearWhenEdited.submitted),
+  );
   const conditional = useConditionalFields(form, source.id, baseline, baselineMark.current, options.conditionalFields);
-  /** 필수 판정 캐시. 값이 바뀌면 새로 판정한다. */
-  const requiredCache = useRef<{ values: unknown; fields: Map<string, boolean> }>({ values: undefined, fields: new Map() });
+  /**
+   * 필수 판정 캐시. 판정의 재료(입력 값·선택지 등록·조건 선언·schema) 가운데 하나라도 바뀌면 새로 판정한다.
+   * 값만 같은 객체로 보면 칸을 떠나는 일(값은 그대로)마다 모든 칸을 다시 검증하게 되므로 입력 값 참조로 비교한다.
+   * currentIssues: 지금 값 그대로의 검증에서 오류가 난 칸. 이미 빈 칸은 비워 봐도 지금 값과 같으므로 이 검증 하나를 함께 쓴다.
+   */
+  const requiredCache = useRef<{
+    key: readonly unknown[];
+    projected: unknown;
+    currentIssues: ReadonlySet<string> | undefined;
+    fields: Map<string, boolean>;
+  }>({ key: [], projected: undefined, currentIssues: undefined, fields: new Map() });
+
+  /** 검증한 오류 경로들. 비동기 schema는 필수 판정에 쓰지 않는다(필수 아님으로 본다). */
+  function issuePaths(input: unknown): ReadonlySet<string> {
+    const result = latest.current.schema['~standard'].validate(input);
+    return new Set(result instanceof Promise ? [] : (result.issues ?? []).map((issue) => issuePath(issue.path)));
+  }
 
   /**
    * 칸이 필수인가: 지금 값에서 그 칸만 비워 schema로 검증했을 때 그 칸에 오류가 나면 필수다. 필수 표시의 출처는 schema 하나다.
    * 다른 칸 값에 따른 조건부 필수도 같은 검증으로 나온다(다른 칸 오류가 있어도 돌도록 쓴 규칙이어야 한다 — skill 「필수 표시」).
+   * 이미 빈 칸은 비운 값이 지금 값과 같으므로 지금 값 검증 한 번으로 판정한다. 칸이 많아도 값이 있는 칸 수만큼만 검증한다.
    */
   function isRequired(field: string): boolean {
     if (!isVisible(field)) return false;
-    const current = project(form.state.values);
-    if (requiredCache.current.values !== current) requiredCache.current = { values: current, fields: new Map() };
+    const key = [form.state.values, choicesVersion, latest.current.conditionalFields, latest.current.schema] as const;
+    const cache = requiredCache.current;
+    if (cache.key.length !== key.length || key.some((part, index) => !Object.is(part, cache.key[index])))
+      requiredCache.current = { key, projected: project(form.state.values), currentIssues: undefined, fields: new Map() };
     const known = requiredCache.current.fields.get(field);
     if (known !== undefined) return known;
-    const probe = setBy(current, field, emptyLike(getBy(current, field)));
-    const result = latest.current.schema['~standard'].validate(probe);
-    const required = !(result instanceof Promise) && (result.issues ?? []).some((issue) => issuePath(issue.path) === field);
+    const current = requiredCache.current.projected as TInput;
+    const value = getBy(current, field);
+    const empty = emptyLike(value);
+    let required: boolean;
+    if (evaluate(value, empty)) {
+      requiredCache.current.currentIssues ??= issuePaths(current);
+      required = requiredCache.current.currentIssues.has(field);
+    } else {
+      required = issuePaths(setBy(current, field, empty)).has(field);
+    }
     requiredCache.current.fields.set(field, required);
     return required;
   }
@@ -775,10 +811,9 @@ export function useSaveForm<
 
   // 입력을 고치면 지우기로 한 실패는 지금 입력이 제출 때 입력과 달라진 동안 보이지 않는다.
   const visibleRejection =
-    rejection?.clearWhenEdited !== undefined && !evaluate(values, rejection.clearWhenEdited.submitted) ? undefined : rejection;
+    rejectionEdited ? undefined : rejection;
   const completionFailure =
-    completionRejection?.clearWhenEdited !== undefined && !evaluate(values, completionRejection.clearWhenEdited.submitted)
-      ? undefined : completionRejection?.failure;
+    completionRejectionEdited ? undefined : completionRejection?.failure;
 
   const failure = visibleRejection?.failure;
   const unattached = visibleRejection?.unattached ?? [];
@@ -810,7 +845,7 @@ export function useSaveForm<
     baseline: projectChoices(baseline),
     registerChoice,
     /** 현재 입력이 기준선과 다른가. */
-    isDirty: !evaluate(project(values), projectChoices(baseline)),
+    isDirty,
     isSaving: stage.kind === 'saving',
     /** 같은 이벤트 안의 이동도 현재 입력과 기준선으로 판정한다. */
     getState: () => {

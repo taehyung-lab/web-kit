@@ -130,6 +130,27 @@ it(title('G029', '검색 팝업이 열린 뒤 비활성화해도 선택 값이 �
   if (option !== null) fireEvent.click(option);
   expect(screen.getByTestId('value').textContent).toBe('');
 });
+it(title('choice-escape-keeps', '검색 상자는 목록이 닫힌 채 Esc를 눌러도 고른 값을 지우지 않는다(지우는 길은 지우기 버튼·입력 비우기)'), async () => {
+  for (const multiple of [false, true]) {
+    const view = render(<Harness appearance="search" multiple={multiple} clearLabel={multiple ? undefined : '지우기'} />);
+    fireEvent.click(screen.getByRole('button', { name: '선택' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Alpha' }));
+    const picked = multiple ? '["a"]' : '"a"';
+    expect(screen.getByTestId('value').textContent).toBe(picked);
+    const input = screen.getByRole('combobox');
+    // 목록이 열려 있으면 Esc는 목록만 닫는다. 닫힌 뒤의 Esc도 값을 그대로 둔다.
+    if (input.getAttribute('aria-expanded') === 'true') fireEvent.keyDown(input, { key: 'Escape' });
+    await waitFor(() => expect(input.getAttribute('aria-expanded')).not.toBe('true'));
+    const outside = vi.fn((event: KeyboardEvent) => event.key);
+    document.addEventListener('keydown', outside);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    document.removeEventListener('keydown', outside);
+    expect(screen.getByTestId('value').textContent).toBe(picked);
+    // 값은 지키되 Esc는 위로 전해져 대화창 닫기 같은 바깥 동작은 남는다.
+    expect(outside.mock.results.map((result) => result.value)).toContain('Escape');
+    view.unmount();
+  }
+});
 it(title('G030', '단일 선택의 radio는 id 생략 시에도 같은 칸끼리만 묶인다'), () => {
   render(
     <>

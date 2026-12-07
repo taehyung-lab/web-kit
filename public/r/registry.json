@@ -7,12 +7,15 @@
       "name": "inputs",
       "type": "registry:block",
       "title": "web-kit inputs",
-      "description": "shadcn 기본 입력 검사 연결과 단일 선택 SelectBox 조립. 기본 부품은 shadcn registry에서 설치한다.",
-      "dependencies": [],
+      "description": "shadcn 기본 입력 검사 연결과 단일 선택 SelectBox·체크박스+글자 CheckboxLabel 조립. 기본 부품은 shadcn registry에서 설치한다.",
+      "dependencies": [
+        "cn@0.5.2"
+      ],
       "registryDependencies": [
         "button",
         "input",
         "checkbox",
+        "label",
         "select"
       ],
       "files": [
@@ -25,6 +28,11 @@
           "path": "packages/ui-registry/src/select-box.tsx",
           "type": "registry:file",
           "target": "~/src/shared/ui/web-kit/select-box.tsx"
+        },
+        {
+          "path": "packages/ui-registry/src/checkbox-label.tsx",
+          "type": "registry:file",
+          "target": "~/src/shared/ui/web-kit/checkbox-label.tsx"
         }
       ],
       "devDependencies": [

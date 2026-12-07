@@ -1,7 +1,8 @@
 {
   "inputs": {
     "ids": [
-      "inputs-unit"
+      "inputs-unit",
+      "inputs-checkbox-label"
     ],
     "connections": [
       "inputs.test.tsx"
@@ -75,7 +76,8 @@
       "G031",
       "G032",
       "G033",
-      "G034"
+      "G034",
+      "choice-escape-keeps"
     ],
     "connections": [
       "choice.test.tsx"

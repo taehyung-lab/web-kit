@@ -1,5 +1,5 @@
 // 파일 책임: 조건부 칸의 표시·제출 투영과 줄 정체성을 따른 기준선 복원을 소유한다.
-import { evaluate, getBy, setBy, type AnyFormApi, type DeepKeys, type DeepValue } from '@tanstack/react-form';
+import { evaluate, getBy, setBy, useSelector, type AnyFormApi, type DeepKeys, type DeepValue } from '@tanstack/react-form';
 import { useLayoutEffect, useRef } from 'react';
 import { followRows, rowMark } from './rows';
 import { writeFormValues } from './references';
@@ -77,6 +77,11 @@ export function useConditionalFields<T>(
       }
     }
   }
+  // 저장 폼은 값이 바뀔 때마다 다시 그리지 않는다. 조건 칸이 생기거나 없어지거나 보임이 바뀔 때만 다시 그려 복원을 맞춘다.
+  // 줄 이동은 다음 맞춤 때 줄 작업 기록(followRows)으로 따라가므로 여기서 다시 그리지 않아도 된다.
+  useSelector(form.store, (state) =>
+    (fields?.(state.values as T) ?? []).map(({ field, visible }) => `${field}:${visible ? 1 : 0}`).join('|'),
+  );
   useLayoutEffect(reconcile);
   return { reconcile };
 }

@@ -14,7 +14,9 @@ function fixture(run) {
   const dir = mkdtempSync(join(tmpdir(), 'web-kit-audit-'));
   const content = '// connection\n';
   const installation = { version, sourceRef: `v${version}`, sourceCommit: 'commit', items: [{ name: 'inputs', files: [{ source: 'checks/inputs.test.tsx', installed: 'inputs.test.tsx', installedHash: createHash('sha256').update(content).digest('hex') }] }] };
-  const unit = { success: true, testResults: [{ assertionResults: [{ fullName: `[web-kit:inputs-unit|${version}|v${version}|commit] contract`, status: 'passed' }] }] };
+  // inputs 항목이 요구하는 검사를 모두 통과한 보고서(요구 목록은 requirements.json이 정한다).
+  const { ids } = JSON.parse(readFileSync(new URL('../packages/web-kit/src/testing/requirements.json', import.meta.url), 'utf8')).inputs;
+  const unit = { success: true, testResults: [{ assertionResults: ids.map((id) => ({ fullName: `[web-kit:${id}|${version}|v${version}|commit] contract`, status: 'passed' })) }] };
   writeFileSync(join(dir, 'inputs.test.tsx'), content);
   /** 바꾼 입력을 디스크에 기록하고 배포할 명령을 실행한다. */
   function audit(strict = true) {
