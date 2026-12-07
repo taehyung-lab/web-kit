@@ -24,11 +24,11 @@ describe('BoosterLab 공통 결과 코드 행', () => {
 
   it('4300·4301은 HTTP 200과 403 모두 같은 문구 키다', () => {
     for (const status of [200, 403])
-      expect(respond(status, 4300)).toMatchObject({ messageKey: 'k.SERVICE_PENDING' });
+      expect(respond(status, 4300)).toMatchObject({ messageKey: 'k.SERVICE_ACCESS_PENDING' });
   });
 
   it('401의 4001~4004는 세션 종료 사유이고, 200의 4001만 세션을 끝낸다', () => {
-    expect(respond(401, 4004)).toMatchObject({ messageKey: 'k.PENDING_TOKEN_EXPIRED' });
+    expect(respond(401, 4004)).toMatchObject({ messageKey: 'k.SESSION_EXPIRED' });
     expect(respond(200, 4001)).toMatchObject({
       endsSession: true,
       messageKey: 'k.DUPLICATED_LOGIN',
@@ -43,9 +43,9 @@ describe('BoosterLab 공통 결과 코드 행', () => {
   it('재발급 종료 표는 4001~4004만 담는다', () => {
     expect(boosterReissueEndCodes(key)).toEqual({
       [BOOSTER_RESULT.DUPLICATED_LOGIN]: 'k.DUPLICATED_LOGIN',
-      [BOOSTER_RESULT.SESSION_EXPIRED]: 'k.SESSION_EXPIRED',
+      [BOOSTER_RESULT.TOKEN_EXPIRED]: 'k.TOKEN_EXPIRED',
       [BOOSTER_RESULT.REFRESH_TOKEN_EXPIRED]: 'k.REFRESH_TOKEN_EXPIRED',
-      [BOOSTER_RESULT.PENDING_TOKEN_EXPIRED]: 'k.PENDING_TOKEN_EXPIRED',
+      [BOOSTER_RESULT.SESSION_EXPIRED]: 'k.SESSION_EXPIRED',
     });
   });
 });

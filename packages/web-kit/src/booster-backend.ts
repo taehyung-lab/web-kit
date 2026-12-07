@@ -6,25 +6,24 @@ import type { ResultCodeRow } from './failure';
 /** 결과 코드 이름 → 값. RequestFailure.code가 문자열이므로 값도 문자열이다. */
 export const BOOSTER_RESULT = {
   INVALID_PARAMETER: '2000',
-  LOGIN_FAILED: '2001',
   NOT_EXIST: '2100',
   ALREADY_EXIST: '2110',
   NOT_DELETED: '2210',
   NOT_UPDATED: '2220',
-  OTP_VERIFICATION_FAILED: '4000',
+  INVALID_TOKEN: '4000',
   DUPLICATED_LOGIN: '4001',
-  SESSION_EXPIRED: '4002',
+  TOKEN_EXPIRED: '4002',
   REFRESH_TOKEN_EXPIRED: '4003',
-  PENDING_TOKEN_EXPIRED: '4004',
-  ACCOUNT_LOCKED: '4100',
-  CREDENTIALS_INVALID: '4101',
-  PASSWORD_REUSED: '4102',
-  PASSWORD_INVALID: '4103',
-  VERIFICATION_EXPIRED: '4200',
-  VERIFICATION_CODE_INVALID: '4201',
-  SERVICE_PENDING: '4300',
-  SERVICE_DENIED: '4301',
-  EMAIL_SEND_FAILED: '5100',
+  SESSION_EXPIRED: '4004',
+  LOCKED_USER: '4100',
+  INCORRECT_PASSWORD: '4101',
+  NOT_SAME_PASSWORD: '4102',
+  NOT_MATCH_PASSWORD_RULE: '4103',
+  EXPIRED_AUTH_CODE: '4200',
+  INVALID_AUTH_CODE: '4201',
+  SERVICE_ACCESS_PENDING: '4300',
+  SERVICE_ACCESS_DENIED: '4301',
+  FAILED_SEND_EMAIL: '5100',
 } as const;
 
 export type BoosterResultName = keyof typeof BOOSTER_RESULT;
@@ -35,25 +34,25 @@ const businessNames = [
   'ALREADY_EXIST',
   'NOT_DELETED',
   'NOT_UPDATED',
-  'PASSWORD_REUSED',
-  'PASSWORD_INVALID',
-  'SERVICE_PENDING',
-  'SERVICE_DENIED',
-  'EMAIL_SEND_FAILED',
+  'NOT_SAME_PASSWORD',
+  'NOT_MATCH_PASSWORD_RULE',
+  'SERVICE_ACCESS_PENDING',
+  'SERVICE_ACCESS_DENIED',
+  'FAILED_SEND_EMAIL',
 ] as const satisfies readonly BoosterResultName[];
 
 /** HTTP 403으로도 오는 서비스 상태 코드. */
 const alsoForbidden = [
-  'SERVICE_PENDING',
-  'SERVICE_DENIED',
+  'SERVICE_ACCESS_PENDING',
+  'SERVICE_ACCESS_DENIED',
 ] as const satisfies readonly BoosterResultName[];
 
 /** 401로 오는 세션 종료 코드. 같은 값이 재발급 응답에서는 세션 끝을 뜻한다. */
 const sessionEndNames = [
   'DUPLICATED_LOGIN',
-  'SESSION_EXPIRED',
+  'TOKEN_EXPIRED',
   'REFRESH_TOKEN_EXPIRED',
-  'PENDING_TOKEN_EXPIRED',
+  'SESSION_EXPIRED',
 ] as const satisfies readonly BoosterResultName[];
 
 /**
