@@ -11,7 +11,8 @@ import {
   type ReactFormExtendedApi,
   type StandardSchemaV1,
 } from '@tanstack/react-form';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Store } from '@tanstack/store';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { normalizeChoiceValue, type ChoiceNode, type ChoiceValue } from '../choice-binding';
 import { isRequestFailure, type FieldError, type RequestFailure } from '../failure';
@@ -292,15 +293,26 @@ export function useSaveForm<
   const [asking, setAsking] = useState<{ readonly token: object; readonly count: number } | undefined>(undefined);
 
   const choices = useRef(new Map<string, { token: object; nodes: readonly ChoiceNode[] }>());
-  const [choicesVersion, updateChoices] = useState(0);
+  const projectedChoices = useRef(new WeakMap<object, TInput>());
+  const [choiceRevision, updateChoices] = useState(0);
+  const [choiceRevisionStore] = useState(() => new Store(0));
+  useLayoutEffect(() => { choiceRevisionStore.setState(() => choiceRevision); }, [choiceRevisionStore, choiceRevision]);
+  const fieldStateKey = useMemo(
+    () => ({}),
+    [options.schema, options.conditionalFields, source.id],
+  );
   /** 원본 값은 그대로 두고 현재 전체 선택지에 맞춘 표시·검증·제출 값을 계산한다. */
   function projectChoices(input: TInput): TInput {
+    if (choices.current.size === 0 || typeof input !== 'object' || input === null) return input;
+    const known = projectedChoices.current.get(input);
+    if (known !== undefined) return known;
     let next = input;
     for (const [name, { nodes }] of choices.current) {
       const before = getBy(next, name) as ChoiceValue;
       const after = normalizeChoiceValue(before, nodes);
       if (!evaluate(before, after)) next = setBy(next, name, after);
     }
+    projectedChoices.current.set(input, next);
     return next;
   }
   /** 현재 표시 조건을 읽어 검증·제출에 사용할 값을 계산한다. */
@@ -315,12 +327,16 @@ export function useSaveForm<
   function registerChoice(name: string, nodes: readonly ChoiceNode[]) {
     const token = {};
     choices.current.set(name, { token, nodes });
-    updateChoices((tick) => tick + 1);
+    invalidateChoiceProjection();
     return () => {
       if (choices.current.get(name)?.token !== token) return;
       choices.current.delete(name);
-      updateChoices((tick) => tick + 1);
+      invalidateChoiceProjection();
     };
+  }
+  function invalidateChoiceProjection() {
+    projectedChoices.current = new WeakMap();
+    updateChoices((tick) => tick + 1);
   }
 
   const form = useForm({
@@ -372,17 +388,16 @@ export function useSaveForm<
       completionRejection?.clearWhenEdited !== undefined && !evaluate(state.values, completionRejection.clearWhenEdited.submitted),
   );
   const conditional = useConditionalFields(form, source.id, baseline, baselineMark.current, options.conditionalFields);
-  /**
-   * 필수 판정 캐시. 판정의 재료(입력 값·선택지 등록·조건 선언·schema) 가운데 하나라도 바뀌면 새로 판정한다.
-   * 값만 같은 객체로 보면 칸을 떠나는 일(값은 그대로)마다 모든 칸을 다시 검증하게 되므로 입력 값 참조로 비교한다.
-   * currentIssues: 지금 값 그대로의 검증에서 오류가 난 칸. 이미 빈 칸은 비워 봐도 지금 값과 같으므로 이 검증 하나를 함께 쓴다.
-   */
+  /** 같은 검증 입력을 칸마다 다시 계산하지 않는다. 선택지 등록은 입력 투영에만 영향을 준다. */
   const requiredCache = useRef<{
-    key: readonly unknown[];
-    projected: unknown;
+    raw: TInput;
+    choiceProjection: WeakMap<object, TInput>;
+    conditionalFields: typeof options.conditionalFields;
+    schema: typeof options.schema;
+    projected: TInput;
     currentIssues: ReadonlySet<string> | undefined;
     fields: Map<string, boolean>;
-  }>({ key: [], projected: undefined, currentIssues: undefined, fields: new Map() });
+  } | undefined>(undefined);
 
   /** 검증한 오류 경로들. 비동기 schema는 필수 판정에 쓰지 않는다(필수 아님으로 본다). */
   function issuePaths(input: unknown): ReadonlySet<string> {
@@ -397,23 +412,48 @@ export function useSaveForm<
    */
   function isRequired(field: string): boolean {
     if (!isVisible(field)) return false;
-    const key = [form.state.values, choicesVersion, latest.current.conditionalFields, latest.current.schema] as const;
-    const cache = requiredCache.current;
-    if (cache.key.length !== key.length || key.some((part, index) => !Object.is(part, cache.key[index])))
-      requiredCache.current = { key, projected: project(form.state.values), currentIssues: undefined, fields: new Map() };
-    const known = requiredCache.current.fields.get(field);
+    const raw = form.state.values;
+    const { schema, conditionalFields } = latest.current;
+    const choiceProjection = projectedChoices.current;
+    let cache = requiredCache.current;
+    if (
+      cache === undefined ||
+      !Object.is(cache.raw, raw) ||
+      cache.schema !== schema ||
+      cache.conditionalFields !== conditionalFields
+    ) {
+      cache = {
+        raw,
+        choiceProjection,
+        conditionalFields,
+        schema,
+        projected: project(raw),
+        currentIssues: undefined,
+        fields: new Map(),
+      };
+      requiredCache.current = cache;
+    } else if (cache.choiceProjection !== choiceProjection) {
+      const projected = project(raw);
+      cache.choiceProjection = choiceProjection;
+      if (!evaluate(cache.projected, projected)) {
+        cache.projected = projected;
+        cache.currentIssues = undefined;
+        cache.fields.clear();
+      }
+    }
+    const known = cache.fields.get(field);
     if (known !== undefined) return known;
-    const current = requiredCache.current.projected as TInput;
+    const current = cache.projected;
     const value = getBy(current, field);
     const empty = emptyLike(value);
     let required: boolean;
     if (evaluate(value, empty)) {
-      requiredCache.current.currentIssues ??= issuePaths(current);
-      required = requiredCache.current.currentIssues.has(field);
+      cache.currentIssues ??= issuePaths(current);
+      required = cache.currentIssues.has(field);
     } else {
       required = issuePaths(setBy(current, field, empty)).has(field);
     }
-    requiredCache.current.fields.set(field, required);
+    cache.fields.set(field, required);
     return required;
   }
 
@@ -825,6 +865,8 @@ export function useSaveForm<
 
   return {
     form,
+    fieldStateKey,
+    choiceRevisionStore,
     referenceChange: references.change,
     referenceFailure: references.failure,
     identity: source.id,
@@ -870,6 +912,9 @@ export function useSaveForm<
 export interface SaveFormEditor<TInput, TResult = unknown, TSteps extends SaveSteps = SaveSteps> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 검증기 타입 인자 12개는 화면이 알 필요가 없다.
   readonly form: ReactFormExtendedApi<TInput, any, any, any, any, any, any, any, any, any, any, any>;
+  /** 필수·표시 판정에 영향을 주는 검증 규칙·선택지·편집 대상의 변경을 알린다. */
+  readonly fieldStateKey?: object;
+  readonly choiceRevisionStore?: Store<number>;
   /** 편집 대상 식별(source.id). 바뀌면 진행 중이던 이탈 허가가 무효가 된다. */
   readonly identity: unknown;
   /** 저장 성공 뒤 사용자 확인을 기다리는가(acknowledge 값). */

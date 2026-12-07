@@ -146,6 +146,7 @@
     }
   },
   "dependencies": {
+    "@tanstack/store": "0.11.2",
     "tabbable": "6.3.0"
   },
   "bin": {

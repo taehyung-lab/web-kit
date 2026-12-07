@@ -58,6 +58,7 @@ const expected = {
     "useFormDialogScope",
     "useFormEditor",
     "useFormFieldBinding",
+    "useFormFieldEditor",
     "useFormGuardBinding",
     "useFormRootBinding",
     "useFormSavedBinding",

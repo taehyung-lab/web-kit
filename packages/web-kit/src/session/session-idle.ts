@@ -18,6 +18,11 @@ export interface ServerTimeSample {
   readonly deadline?: number;
   readonly clockOffsetMs?: number;
 }
+/** The absolute first deadline already saved with a sign-in. */
+export interface InitialIdleDeadline {
+  readonly at: number;
+  readonly source: 'server' | 'provisional';
+}
 export type IdlePhase = 'inactive' | 'active' | 'warning';
 export interface IdleState {
   readonly phase: IdlePhase;
@@ -129,11 +134,13 @@ function rejectsSession(failure: unknown): boolean {
   return isRequestFailure(failure) && failure.rejectsAuthentication;
 }
 /** 타이머는 스스로 마감이나 연장 계기를 만들지 않는다. */
-export function createIdleTimer<C extends Credentials>({ session, key, policy, extend: requestExtend, environment = {}, clock: suppliedClock }: {
+export function createIdleTimer<C extends Credentials>({ session, key, policy, extend: requestExtend, initialDeadline, environment = {}, clock: suppliedClock }: {
   readonly session: Session<C>;
   readonly key: string;
   readonly policy: IdlePolicy;
   readonly extend: () => Promise<ServerTimeSample | null>;
+  /** Return the first deadline only if this session is still current in the store. */
+  readonly initialDeadline?: (sessionId: string) => InitialIdleDeadline | undefined;
   readonly environment?: IdleEnvironment;
   readonly clock?: ServerClock;
 }): IdleTimer {
@@ -150,6 +157,7 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
   let memorySession: string | null | undefined;
   let sequence = 0;
   let connectedGeneration = session.generation();
+  let firstDeadline: (InitialIdleDeadline & { readonly sessionId: string }) | undefined;
   let started = false;
   let updatingClock = false;
   let detach: (() => void) | undefined;
@@ -199,8 +207,10 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
     return found;
   }
   /** 서버 마감·로컬 시한·시도 시각을 같은 규칙으로 합친다. */
-  function combine(all: readonly RecordValue[]) {
-    const server = all.reduce<number | null>((v, r) => r.server === null ? v : Math.max(v ?? -Infinity, r.server), null);
+  function combine(id: string, all: readonly RecordValue[]) {
+    const first = firstDeadline?.sessionId === id ? firstDeadline : undefined;
+    const server = all.reduce<number | null>((v, r) => r.server === null ? v : Math.max(v ?? -Infinity, r.server),
+      first?.source === 'server' ? first.at : null);
     const serverObservedAt = all.reduce<number | undefined>((value, record) => record.serverObservedAt === undefined ? value : Math.max(value ?? -Infinity, record.serverObservedAt), undefined);
     const local = all.map((r) => r.local).filter((l): l is LocalDeadline => l !== null &&
       l.baseServer === server && (l.kind !== 'provisional' || l.at > (serverObservedAt ?? -Infinity)))
@@ -212,6 +222,8 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
   function compact() {
     const id = storedSession();
     if (id === undefined) return;
+    const connectedId = session.current()?.sessionId;
+    if (connectedId !== undefined && firstDeadline?.sessionId === connectedId && id !== connectedId) return;
     for (const previous of memory.keys()) if (previous !== id) memory.delete(previous);
     const entries = snapshot();
     const current = entries.filter((entry) => entry.value?.sessionId === id);
@@ -221,7 +233,7 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
       const values = current.map((entry) => entry.value!);
       const own = memory.get(id);
       if (own) values.push(own);
-      const value: RecordValue = { sessionId: id, ...combine(values) };
+      const value: RecordValue = { sessionId: id, ...combine(id, values) };
       try {
         // 고정 슬롯을 덮으면 두 정리의 요약 중 긴 값이 사라질 수 있어 요약도 새 키에 쓴다.
         if (storedSession() === id) {
@@ -238,6 +250,8 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
       const latest = storedSession();
       if (entry.key === retained && latest === id) continue;
       if ((summarized && entry.value?.sessionId === id) || entry.value === null || entry.value.sessionId !== latest) {
+        // The marker can lag behind a newer sign-in in another tab.
+        if (entry.value !== null && entry.value.sessionId !== latest && initialDeadline?.(entry.value.sessionId) !== undefined) continue;
         try { storage().removeItem(entry.key); } catch { /* 정리 실패는 기존 값을 보존한다. */ }
       }
     }
@@ -251,8 +265,11 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
   }
   /** 서버 승인은 비감소이며 유예는 자신이 본 서버 마감 이후에만 유효하다. */
   function merged(id: string) {
-    const { server, local, attempt, serverObservedAt } = combine(records(id));
-    return { server, deadline: local?.deadline ?? server, source: local?.kind ?? (server === null ? null : 'server' as const), attempt, serverObservedAt, localAt: local?.at };
+    const { server, local, attempt, serverObservedAt } = combine(id, records(id));
+    const firstLocal = firstDeadline?.sessionId === id && firstDeadline.source === 'provisional'
+      ? firstDeadline.at : null;
+    return { server, deadline: local?.deadline ?? server ?? firstLocal,
+      source: local?.kind ?? (server !== null ? 'server' as const : firstLocal !== null ? 'provisional' as const : null), attempt, serverObservedAt, localAt: local?.at };
   }
   /** 먼저 세션 경계를 확인하고 새 불변 기록을 쓴 뒤 불필요한 기록을 합친다. */
   function write(id: string, patch: Partial<RecordValue>) {
@@ -266,15 +283,20 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
   /** 단일 현재 세션 경계로 끝났거나 교체된 세션의 늦은 쓰기를 막는다. */
   function ended(id: string): boolean {
     const current = storedSession();
-    if (current !== undefined && current !== id) return true;
+    if (current !== undefined && current !== id && initialDeadline?.(id) === undefined) return true;
     try { return storage().getItem(`${prefix}${encodeURIComponent(id)}:ended`) !== null; } catch { return false; }
   }
   /** start 전의 명시 전달도 새 세션 사건이 있었을 때만 저장 경계를 연다. */
   function connectSession() {
     const id = session.current()?.sessionId;
     if (!id) return;
-    if (storedSession() === undefined) {
-      // 구형 종료 표식도 먼저 현재 세션 경계로 옮긴 뒤 정리해야 복원으로 되살아나지 않는다.
+    const savedId = storedSession();
+    const first = firstDeadline?.sessionId === id && savedId === id ? undefined : initialDeadline?.(id);
+    const hasFirst = first !== undefined && Number.isFinite(first.at);
+    if (hasFirst) firstDeadline = { ...first, sessionId: id };
+    if (savedId === undefined || (savedId !== id && hasFirst)) {
+      // A confirmed saved sign-in can arrive before the previous idle marker changes.
+      // An explicit end marker for this same session still takes precedence.
       let closed = false;
       try { closed = storage().getItem(`${prefix}${encodeURIComponent(id)}:ended`) !== null; } catch { /* 메모리 유지 */ }
       markSession(closed ? null : id);
@@ -390,7 +412,11 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
     invalidateRequests();
     if (change.kind === 'ended') {
       if (previous && storedSession() === previous) markSession(null);
-    } else markSession(session.current()!.sessionId);
+      firstDeadline = undefined;
+    } else {
+      connectSession();
+      markSession(session.current()!.sessionId);
+    }
     compact();
     deactivate();
     if (change.kind === 'ended') update({ paused: false });

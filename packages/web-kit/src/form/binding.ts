@@ -1,13 +1,14 @@
 // 파일 책임: 폼 이탈 보호·제출·입력 적용·대화창 범위의 공통 순서를 연결한다.
 import type { ChoiceNode } from '../choice-binding';
 import { flushSync } from 'react-dom';
-import { getBy, setBy, useSelector } from '@tanstack/react-form';
+import { getBy, setBy } from '@tanstack/react-form';
 import { useBlocker, useRouter, type NavigateOptions } from '@tanstack/react-router';
-import { createContext, createElement, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { requestFormChange, writeFormValues } from './references';
 import { createFormNavigation, type FormNavigation as Navigation, type LeaveReason } from './navigation';
 import { lockField, type SaveFormEditor } from './save-form';
 type AnyEditor = SaveFormEditor<any, any>;
+type FieldEditor = Pick<AnyEditor, 'form' | 'fieldId' | 'isRequired' | 'isVisible' | 'registerChoice' | 'choiceRevisionStore'>;
 const GuardContext = createContext<Navigation | undefined>(undefined);
 /** 대화창 안 폼의 범위. 닫기는 이 범위의 폼만 묻는다. */
 const ScopeContext = createContext<{ readonly id: object; readonly close: () => void } | undefined>(undefined);
@@ -37,7 +38,7 @@ export function useLeave(): (run: () => void | Promise<void>, reason?: LeaveReas
 }
 
 /** 고칠 수 없는 칸이면 마운트 동안 폼에 알린다(그 칸으로 대응된 서버 오류는 폼 한 줄로 간다). */
-function useLocked(editor: AnyEditor, name: string, disabled: boolean) {
+function useLocked(editor: Pick<FieldEditor, 'form'>, name: string, disabled: boolean) {
   useLayoutEffect(() => (disabled ? lockField(editor.form, name) : undefined), [editor.form, name, disabled]);
 }
 
@@ -89,10 +90,21 @@ export function useFormRootBinding(editor: AnyEditor, protect = true, formatErro
 }
 
 /** 칸 등록·필수 여부와 참조 정리 후 원자적인 값 적용 순서를 제공한다. */
-export function useFormFieldBinding(editor: AnyEditor, name: string, disabled = false) {
+export function useFormFieldBinding(editor: FieldEditor | AnyEditor, name: string, disabled = false) {
   useLocked(editor, name, disabled);
-  const required = useSelector(editor.form.store, () => editor.isRequired(name));
-  const visible = useSelector(editor.form.store, () => editor.isVisible(name));
+  const { form, choiceRevisionStore } = editor;
+  const subscribe = useCallback((notify: () => void) => {
+    const fields = form.store.subscribe(notify);
+    const choices = choiceRevisionStore?.subscribe(notify);
+    return () => {
+      fields.unsubscribe();
+      choices?.unsubscribe();
+    };
+  }, [form, choiceRevisionStore]);
+  const read = () => editor.isVisible(name) ? (editor.isRequired(name) ? 'required' : 'optional') : 'hidden';
+  const state = useSyncExternalStore(subscribe, read, read);
+  const required = state === 'required';
+  const visible = state !== 'hidden';
   return { id: editor.fieldId(name), required, visible,
     change: (value: unknown, handleChange: (value: any) => void, onApplied?: () => void) => {
       void requestFormChange(editor.form, setBy(editor.form.state.values, name, value), (accepted) => {
@@ -183,9 +195,28 @@ export function useFormSavedBinding(editor: AnyEditor) {
 
 /** 폼 상태와 제출 시작 요소를 표현 설정 없이 전달한다. */
 const FormBindingContext = createContext<{ editor: AnyEditor; submitOrigin: { current: HTMLElement | null } } | undefined>(undefined);
+const FieldEditorContext = createContext<FieldEditor | undefined>(undefined);
 /** 같은 편집 상태를 폼의 모든 부품에 전달한다. */
 export function FormBindingProvider({ editor, submitOrigin, children }: { editor: AnyEditor; submitOrigin: { current: HTMLElement | null }; children: ReactNode }) {
-  return createElement(FormBindingContext.Provider, { value: { editor, submitOrigin } }, children);
+  const latest = useRef(editor);
+  latest.current = editor;
+  const fieldStateKey = editor.fieldStateKey ?? editor;
+  const fields = useMemo<FieldEditor>(() => ({
+    form: editor.form,
+    choiceRevisionStore: editor.choiceRevisionStore,
+    fieldId: (name) => latest.current.fieldId(name),
+    isRequired: (name) => latest.current.isRequired(name),
+    isVisible: (name) => latest.current.isVisible(name),
+    registerChoice: (name, nodes) => latest.current.registerChoice(name, nodes),
+  }), [editor.form, editor.choiceRevisionStore, fieldStateKey]);
+  return createElement(FormBindingContext.Provider, { value: { editor, submitOrigin } },
+    createElement(FieldEditorContext.Provider, { value: fields }, children));
+}
+/** 입력 칸은 폼의 저장 단계와 전체 변경 여부 대신 자신의 값과 표시 조건을 읽는다. */
+export function useFormFieldEditor(): FieldEditor {
+  const value = useContext(FieldEditorContext);
+  if (value === undefined) throw new Error('Form parts require <Form editor>');
+  return value;
 }
 /** 패키지에서 소유한 현재 폼과 제출 시작점을 읽는다. */
 export function useFormBinding() {
@@ -247,7 +278,7 @@ export function FormDialogScopeProvider({ binding, children }: {
 }
 
 /** 준비된 전체 선택지만 폼의 값 투영에 등록한다. 미준비·서버 검색은 원본을 보존한다. */
-export function useFormChoiceBinding(editor: AnyEditor, name: string, nodes: readonly ChoiceNode[] | undefined) {
+export function useFormChoiceBinding(editor: Pick<FieldEditor, 'form' | 'registerChoice'>, name: string, nodes: readonly ChoiceNode[] | undefined) {
   const signature = JSON.stringify(nodes);
   useLayoutEffect(() => nodes === undefined ? undefined : editor.registerChoice(name, nodes), [editor.form, name, signature]);
 }
