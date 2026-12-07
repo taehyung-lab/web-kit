@@ -2,11 +2,12 @@
   "schemaVersion": 1,
   "version": "12.0.0-rc.6",
   "sourceRef": "v12.0.0-rc.6",
-  "sourceCommit": "fafe9826f070e6774ab2b6f1c4d2255560eb74e7",
+  "sourceCommit": "0e62923fc3ea95a2fb3b733e2a8efb7e885f9c83",
   "sourceWorkingTree": "clean",
   "shadcn": "4.19.1",
-  "method": "shadcn@4.19.1 add; installation recorded after review",
+  "method": "pnpm exec shadcn add ./public/r/all.json --cwd apps/starter --yes --overwrite; pristine test app only",
   "componentsHash": "7a33830cda235f6d2eecae7871d31a4e8d598f333545e705cdf6dfb79cbd0d2d",
+  "installationComponentsHash": "acc2ed299a4c087a59236675c558f91bc9d32f9874c4a7ae80235c2a3e6313cb",
   "items": [
     {
       "name": "all",
@@ -15,21 +16,28 @@
     },
     {
       "name": "inputs",
-      "artifactHash": "43979e95ae892a139955a6523742c9119231a70cd4b83dfcb5bd1e2af3b73908",
+      "artifactHash": "c7d33e744528d0b9867b56f7028c94fdb774447b91fe7e89814ea39c00f784e2",
       "files": [
         {
           "source": "packages/ui-registry/checks/inputs.test.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/checks/inputs.test.tsx",
           "installed": "src/shared/ui/web-kit/checks/inputs.test.tsx",
-          "sourceHash": "2677ca7ed762c9a1d4a7c31eb3fc29fdeee1715aa5cbc96971728ab11a083608",
-          "installedHash": "5d047b669bbd915e0add8cd0358eb429744577ec9e72b2691f60151d42cd2188"
+          "sourceHash": "d92a392d3332d2a7a53a5c9b0b473209a3d40cfc17c7a25f491c55b48537706f",
+          "installedHash": "f75b27fbb288a95e9d6305d10434b62f01750b320e134e1b4726c3c155257c04"
         },
         {
           "source": "packages/ui-registry/src/select-box.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/select-box.tsx",
           "installed": "src/shared/ui/web-kit/select-box.tsx",
           "sourceHash": "4be1b94cff334632e2970c31c59c95d9bd4569816995412aa0a692a6ef10999e",
-          "installedHash": "20efcc9d832af4728ff03a8a6c5faeb699ccd1888a278cd5a92e115942497b5a"
+          "installedHash": "03a0c8626daa23d343e81759ef9a49405b831024fff46b3688bf8f17ef75a588"
+        },
+        {
+          "source": "packages/ui-registry/src/checkbox-label.tsx",
+          "registryTarget": "~/src/shared/ui/web-kit/checkbox-label.tsx",
+          "installed": "src/shared/ui/web-kit/checkbox-label.tsx",
+          "sourceHash": "f5d3042c277f84b5dcbfa3f758a4bb89cc3d1817220c51d5fc7a2a59a0ff5aff",
+          "installedHash": "6c61e78eaf1a5f37f8424521d9c03b7bee87d7fee4e7ad1f20e125804c489ec7"
         }
       ]
     },
@@ -124,7 +132,7 @@
           "registryTarget": "~/tests/e2e/web-kit/blocking-progress.spec.ts",
           "installed": "tests/e2e/web-kit/blocking-progress.spec.ts",
           "sourceHash": "ddb14237534b6d29e578d288ecee2ce9e5c55785b3524d0a079e0039d84b88ad",
-          "installedHash": "6380e9de60cabb6daa38da5783ab66752acda5c05b739a6fda4299bcd5ed0683"
+          "installedHash": "ddb14237534b6d29e578d288ecee2ce9e5c55785b3524d0a079e0039d84b88ad"
         },
         {
           "source": "packages/ui-registry/checks/blocking-progress.html",
@@ -137,14 +145,14 @@
     },
     {
       "name": "choice",
-      "artifactHash": "7441f81bc7d26e70a0e59c83ceee7e242183baa1e2f2b71f60ca9122ca4d9a8f",
+      "artifactHash": "b2791eb0f292345b21bbae466cf4d3c3b03095b80192ad31ac4c43f9117e435b",
       "files": [
         {
           "source": "packages/ui-registry/src/choice.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/choice.tsx",
           "installed": "src/shared/ui/web-kit/choice.tsx",
-          "sourceHash": "8b89d6ec01515d3113df6d210762559beb8fae27d061a6048b46ff1818fab3f4",
-          "installedHash": "a162d6b50e71db8ae961b9d830d6d61e49c4a229a04ffad653f6b152439b92c0"
+          "sourceHash": "9145fd2decbe7c76d332a23a15ca2cfcb538f5a7fa4956788f17f76dc0dc9922",
+          "installedHash": "9a12cf53063a58b079c716c6a79825eb442a4cd3fbbc52ba31fd3c418c1fa327"
         },
         {
           "source": "packages/ui-registry/checks/choice.test.tsx",
@@ -190,7 +198,7 @@
     },
     {
       "name": "form",
-      "artifactHash": "3f355c1de34ab10858be7f89a14e2ac04186c8ce1036d449e0cc5e51ebeb2676",
+      "artifactHash": "c9468448dc4108efa6bc62595b7f5e7e0b1089022f74eaf9bf4c55359d2c0b77",
       "files": [
         {
           "source": "packages/ui-registry/src/form/form.tsx",
@@ -253,7 +261,7 @@
           "registryTarget": "~/tests/e2e/web-kit/form.spec.ts",
           "installed": "tests/e2e/web-kit/form.spec.ts",
           "sourceHash": "31b351fd9932b59e545dbcd4e2cc10df6d6d73cca78f20a88f48ace87d47c9fd",
-          "installedHash": "b86b6aac174c7ba4b488f5ad8d9f3ace3a346820af21e0611cff6a2567ef6981"
+          "installedHash": "31b351fd9932b59e545dbcd4e2cc10df6d6d73cca78f20a88f48ace87d47c9fd"
         },
         {
           "source": "packages/ui-registry/checks/form.html",
@@ -273,8 +281,8 @@
           "source": "packages/ui-registry/src/form/form-fields.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/form/form-fields.tsx",
           "installed": "src/shared/ui/web-kit/form/form-fields.tsx",
-          "sourceHash": "89284b9ec86d47afb3c05e3bbb9ba24150f40fe28f25fd207610ad9c291f966f",
-          "installedHash": "7e837f3167531626981311e3b861e0bf68129d40f7c2a2233a210f90a75c5436"
+          "sourceHash": "93ef8068f2b61d06b0869135d3442d1519e8e416d6370d413fab7f58fdd47dd5",
+          "installedHash": "3a5dd41aaee023b143d4f46563da51a6de3bee78cf6aade54790f09895c6b501"
         },
         {
           "source": "packages/ui-registry/src/form/form-sections.tsx",
@@ -349,7 +357,7 @@
           "registryTarget": "~/src/shared/ui/web-kit/detail.tsx",
           "installed": "src/shared/ui/web-kit/detail.tsx",
           "sourceHash": "2f4f6d9a1c77961d0116ff9496e08ca3b019d03ab7218957b532faf1097b5f9f",
-          "installedHash": "804a0a407ef1653882a50334732ed17d90989d1dacad82b6b04c46b782aa8192"
+          "installedHash": "6033137c609001b767ff26c5498d058441d33892f7f58d59880578b28a1cbeae"
         },
         {
           "source": "packages/ui-registry/checks/record-ui.test.tsx",
@@ -437,7 +445,7 @@
           "registryTarget": "~/tests/e2e/web-kit/auth.spec.ts",
           "installed": "tests/e2e/web-kit/auth.spec.ts",
           "sourceHash": "82f64ef1571d4053823966ca1ae561a5f9b786d43fbae5e5e8242c4500ce60a7",
-          "installedHash": "52a51abe5bf20dd5e9a4e1d453e08164ae218c03931ceea60909bc16c79fc098"
+          "installedHash": "82f64ef1571d4053823966ca1ae561a5f9b786d43fbae5e5e8242c4500ce60a7"
         },
         {
           "source": "packages/ui-registry/checks/auth.html",
