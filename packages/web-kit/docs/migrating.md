@@ -2,7 +2,7 @@
 
 ## 12.0.0-rc.13
 
-DT 같은 소비 프로젝트가 registry 복사본에 직접 만들던 공통 동작(배열 줄 추가·Enter, 실패 뒤 버튼, 폼 칸 접근성·선택지 정리)을 원본으로 옮기고, 서버 선택지 칸의 주소 처리를 키트가 맡는다. registry `form`·`dialog`·`list`·`choice`를 갱신하고 복사본의 같은 수정은 지운다. 새 동작은 앱이 선언할 때만 켜진다(`arrayRowEnter`, `canSendAgain`, `allLabel`). 기존 동작이 바뀌는 곳은 `Form.Select`의 선택지 밖 값 정리와 필수 문구 `noOptions`다.
+소비 프로젝트가 registry 복사본에 직접 만들던 공통 동작(배열 줄 추가·Enter, 실패 뒤 버튼, 폼 칸 접근성·선택지 정리)을 원본으로 옮기고, 서버 선택지 칸의 주소 처리를 키트가 맡는다. registry `form`·`dialog`·`list`·`choice`를 갱신하고 복사본의 같은 수정은 지운다. 새 동작은 앱이 선언할 때만 켜진다(`arrayRowEnter`, `canSendAgain`, `allLabel`). 기존 동작이 바뀌는 곳은 `Form.Select`의 선택지 밖 값 정리와 필수 문구 `noOptions`다.
 
 ### 검색
 
