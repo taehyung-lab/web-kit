@@ -325,8 +325,8 @@ packages:
         optional: true
 
   '@boosterlab/web-kit@file:vendor/boosterlab-web-kit.tgz':
-    resolution: {integrity: sha512-sLeDbVkEQ6knXQfEtfY8Y5/SEGWiXPUKz2gxlJXe6Dg5OT7flvTawoXgffD8+17nQATMn7Nqa2xTJIetm7MQyQ==, tarball: file:vendor/boosterlab-web-kit.tgz}
-    version: 12.0.0-rc.8
+    resolution: {integrity: sha512-SgEPD+Zy6Q4yVClFEhIuIWOq8Tqo17FieEyzqRFV3hhCoIStLlPpyF6nNmq5J9Jk+ulMDbKAFJofpxHcufYRig==, tarball: file:vendor/boosterlab-web-kit.tgz}
+    version: 12.0.0-rc.9
     hasBin: true
     peerDependencies:
       '@playwright/test': 1.62.1

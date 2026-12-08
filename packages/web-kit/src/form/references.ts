@@ -8,6 +8,11 @@ export interface FormReference<T> {
   readonly source: (values: T) => readonly string[];
   readonly fields: (values: T) => readonly (DeepKeys<T> & string)[];
   readonly onRemove?: 'clear' | 'block' | 'validate';
+  /**
+   * 'clear'에서 이 칸을 묻지 않고 비울지. value는 정리 전 칸 값, previous는 변경 전 원본 ID다.
+   * 예: 원본을 모두 고른 칸(「전체」)은 지워도 잃는 선택이 없어 묻지 않는다. 생략하면 늘 묻는다.
+   */
+  readonly clearSilently?: (value: unknown, previous: readonly string[]) => boolean;
   readonly message: string;
 }
 
@@ -70,7 +75,8 @@ function planChange<T>(before: T, proposed: T, rules: readonly FormReference<T>[
   while (again) {
     again = false;
     for (const rule of rules) {
-      const previous = new Set(rule.source(before));
+      const sourceBefore = rule.source(before);
+      const previous = new Set(sourceBefore);
       const available = new Set(rule.source(values));
       const removed = (id: string) => previous.has(id) && !available.has(id);
       for (const field of rule.fields(values)) {
@@ -78,7 +84,8 @@ function planChange<T>(before: T, proposed: T, rules: readonly FormReference<T>[
         if (!ids(value).some(removed)) continue;
         if (rule.onRemove === 'block') return { values: before, count: 0, blocked: rule.message };
         if (rule.onRemove === 'validate') continue;
-        affected.add(field);
+        // 묻지 않는 칸도 같은 변경에서 정리한다. 확인 수에는 넣지 않는다.
+        if (rule.clearSilently?.(value, sourceBefore) !== true) affected.add(field);
         values = setBy(values, field, Array.isArray(value) ? value.filter((id) => !removed(id)) : '');
         again = true;
       }

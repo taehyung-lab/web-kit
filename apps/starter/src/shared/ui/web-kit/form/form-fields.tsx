@@ -324,7 +324,7 @@ export type OptionsStatus = 'ready' | 'loading' | { readonly failure: unknown };
 
 /**
  * 문자열 값 하나 고르기. 빈 선택지(placeholder)는 값이 비었을 때만 둔다(필수 선택을 고른 뒤 다시 비우는 길을 두지 않는다).
- * onChange는 사용자가 고른 직후에만 부른다(함께 비울 값 등). 원본 교체로 바뀐 값에는 부르지 않는다.
+ * onChange는 사용자가 고른 직후에만 부른다. 원본 교체로 바뀐 값에는 부르지 않는다. 함께 비울 칸은 useSaveForm의 clearOnChange로 선언한다.
  */
 export function Select({
   options,
