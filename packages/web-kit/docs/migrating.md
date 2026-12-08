@@ -1,5 +1,54 @@
 # 시험판에서 옮겨 오기
 
+## 12.0.0-rc.13
+
+DT 같은 소비 프로젝트가 registry 복사본에 직접 만들던 공통 동작(배열 줄 추가·Enter, 실패 뒤 버튼, 폼 칸 접근성·선택지 정리)을 원본으로 옮기고, 서버 선택지 칸의 주소 처리를 키트가 맡는다. registry `form`·`dialog`·`list`·`choice`를 갱신하고 복사본의 같은 수정은 지운다. 새 동작은 앱이 선언할 때만 켜진다(`arrayRowEnter`, `canSendAgain`, `allLabel`). 기존 동작이 바뀌는 곳은 `Form.Select`의 선택지 밖 값 정리와 필수 문구 `noOptions`다.
+
+### 검색
+
+**서버 선택지 칸을 값 모양으로 선언한다(선택).**
+
+`serverChoices(직접 만든 SearchField, { multiple })` 대신 `serverChoices({ pattern, multiple })`를 쓰면 키트가 주소를 읽고 쓴다.
+
+- 라우터가 숫자로 읽은 ID와 글자 ID를 같은 글자로 받는다.
+- 다중 칸은 정책 형식(콤마)에서 중복과 모양이 틀린 항목만 뺀다.
+- 안전 정수 ID는 따옴표 없이(`?id=7`) 쓰고, 그 밖의 값은 글자 그대로 쓴다.
+- 칸 값 타입은 단일 `string | undefined`, 다중 `readonly string[]`이다.
+- zod `union([string, number]).transform(String)`과 손으로 쓴 `encode`를 지운다.
+- 따옴표가 붙은 옛 주소(`?id=%227%22`)도 그대로 읽고, 진입할 때 `?id=7`로 바뀐다.
+- 특수 주소 형식이 필요한 칸만 기존 형태를 유지한다.
+
+**`connectSearch` checks의 `allowed`를 생략할 수 있다.**
+
+- `tree`만 주면 허용 값은 트리의 끝 항목(`treeLeaves`)이다.
+- `allowed`와 `tree`가 같은 ID 목록을 만들고 있었다면 `allowed`를 지운다.
+- 표시하지 않는 값까지 허용해야 하는 칸만 `allowed`를 남긴다.
+
+### 목록·확인창
+
+**실패 뒤 버튼(확인창·일괄 작업 확인창).** 복사본에서 실패를 보고 [닫기]만 남기던 계산(`closeOnly`를 `state.completed`·`recovery`로 직접 판정)을 지운다. 앱 맨 위 `DialogDefaults`에 `confirmation={{ …, canSendAgain }}`를 한 번 선언한다(`canSendAgain(failure)`: 요청이 던진 실패를 받아 같은 요청을 다시 보내도 되면 true). 키트가 순서대로 정한다: 일괄 결과 불명 → [목록 다시 조회], 완료 처리만 실패 → 완료 다시 시도, 판정 거절 → [닫기]만(초점 이동), 허용 → 다시 시도. 선언하지 않으면 기존처럼 늘 다시 시도다. 상태가 필요한 화면은 `/dialog`의 `confirmationAfterFailure(state, canSendAgain)`, 일괄 작업은 `useBulkConfirmation().afterFailure(canSendAgain)`를 쓴다. 일괄 확인창은 결과 불명 안내와 실패 문구가 같은 글이면 한 번만 보인다.
+
+**접힌 상세 검색.** `List.FilterDetails` 안의 칸은 처음 펼칠 때 그린다. 접힌 칸을 DOM에서 바로 찾던 검사는 먼저 [상세 검색]을 펼친다. 직접 만든 상세 영역은 `useListDetailsBinding`의 `rendered`로 같은 동작을 얻는다.
+
+**빈 다중 목록 필터의 요약.** 목록 검색에서 빈 다중 선택 칸을 「전체」로 보이려면 `List.Choice`에 `allLabel`을 준다. 값이 비어 제한 없음이면 요약이 `allLabel`이고 일부만 고르면 이름이다. 직접 `Choice`를 쓰는 목록 필터는 `listChoiceValue(...).unrestricted(value)`를 `Choice unrestricted`로 넘긴다. 폼 다중 선택은 바뀌지 않는다.
+
+### 폼
+
+#### 폼: 배열 줄 추가와 줄 안 Enter
+- 빈 줄을 더하는 [추가] 버튼은 `rows.append(빈줄)` 대신 `<Form.Array add={() => appendRow(editor.form, name, 빈줄())}>`와 `onClick={rows.add}`로 바꾼다. 상한·새 줄 첫 입력칸 초점을 키트가 맡는다. 추가 전 업무 검사(같은 이름 등)는 `checkAdd={(items) => 거절 ? { field, message } : undefined}`로 준다. 거절 칸 오류·초점은 키트가 맡는다.
+- 줄 안 글자 칸의 Enter로 새 줄을 더하는 제품은 앱 맨 위 `FormDefaults`에 `arrayRowEnter="add"`를 한 번 준다(배열마다 적지 않는다). 생략하면 이전처럼 폼 제출이다.
+- 복사본에 직접 만든 Enter 가로채기·`checkAdd`·초점 코드는 지운다. `FormArrayRows`를 직접 만드는 mock은 `add`·`scope`를 더한다.
+- 부품 없이 `FormArrayField`를 쓰면 `add`·`checkAdd`·`rowEnter`를 넘기고 줄을 감싼 요소에 `{...rows.scope}`를 펼친다. 칸은 `useFormArrayAddIssue(name)`로 거절 문구를 읽는다.
+
+#### 폼: 문구와 선택 칸
+- `FormMessages`에 `noOptions`(필수)가 생겼다. 자체 문구를 넘기는 앱은 추가한다(한국어 기본 `defaultFormMessages.noOptions` = '선택지가 없습니다.'). 선택지 밖 값을 뺐다고 칸 아래에 알리려면 선택 문구 `choiceCleared: (count) => …`를 준다.
+- `Form.Select`도 `Form.Choice`처럼 준비된 선택지 밖 값을 빈 칸으로 보이고 제출에서 뺀다(제출 값 `''`). 목록 밖 값을 그대로 보내야 하는 칸은 그 값을 `options`에 넣는다. 받는 중·실패 동안은 값이 유지된다.
+- 새 공통 prop: `labelHidden`(라벨만 화면에서 숨김), `notice`(칸 아래 안내), `Form.Text acceptEdit`, `Form.Choice`·`SelectBox`·`Choice`의 `emptyMessage`. 복사본에 같은 수정을 해 둔 프로젝트는 복사본 수정을 지우고 원본을 받는다.
+- 자체 `FieldEditor`를 감싸 `registerChoice`를 넘기는 코드는 세 번째 인자(`empty`)도 넘긴다.
+
+#### 완료 재시도
+- 변경 없음. `onSuccess`·`onSaved`·`onVerified` 재시도가 처음과 같은 결과 객체(`Object.is`)를 받는다는 것이 문서화된 보장이 되었다.
+
 ## 12.0.0-rc.12
 
 패키지만 올리면 반영된다(공개 API·registry 원본 변경 없음). 목록을 열어 둔 채 자정을 지나 [검색]하거나 같은 주소로 다시 들어오면, 기본 기간의 입력칸이 이전 날짜에 남고 조회만 오늘 기준으로 나가던 결함을 고쳤다. 이제 입력칸도 같은 오늘 기준 날짜로 바뀐다. 직접 고른 기간과 입력 오류로 멈춘 제출의 입력은 그대로다.
