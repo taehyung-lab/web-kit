@@ -9,7 +9,10 @@ import { hashKey, partialMatchKey, type Query, type QueryClient, type QueryKey }
 import { isRequestFailure } from './failure';
 import type { Credentials, Session } from './session/session';
 
-/** 조회 meta에 선언한다. 업무 조회 입구가 붙이고 화면 코드는 적지 않는다. */
+/**
+ * 조회 meta의 `writeSync` 아래에 선언한다(`meta: { writeSync: { reads: [...] } }`). 다른 meta 이름과 섞이지 않게 한 이름 아래 둔다.
+ * 업무 조회 입구가 붙이고 화면 코드는 적지 않는다.
+ */
 export interface WriteSyncMeta {
   /** 이 조회가 결과를 합쳐 읽는 다른 조회의 키. 그 키의 쓰기(같은 탭·다른 탭)에도 다시 받는다. */
   readonly reads?: readonly QueryKey[];
@@ -32,13 +35,21 @@ export interface WriteSync {
     request: (headers: Readonly<Record<string, string>> | undefined) => Promise<T>,
   ) => Promise<T>;
   /** write 밖에서 알게 된 결과 불명 쓰기(화면 수명의 실패 등). 안 보는 캐시를 버리고 모든 조회를 표시하며, 시작한 화면을 떠났으면 지금 화면도 다시 받는다. */
-  readonly unknownWrite: (failure: object, stillOnScreen: boolean) => void;
+  readonly unknownWrite: (failure: object, where: { readonly here: boolean }) => void;
   /** 탭 통신과 세션 구독을 닫는다. */
   readonly dispose: () => void;
 }
 
+/** 조회 meta의 writeSync 표시. 모양이 다른 값은 표시가 없는 것으로 본다(판정 중 오류가 완료된 저장을 실패로 바꾸지 않게). */
 function metaOf(query: Query): WriteSyncMeta {
-  return (query.meta ?? {}) as WriteSyncMeta;
+  const declared: unknown = query.meta?.writeSync;
+  if (typeof declared !== 'object' || declared === null) return {};
+  const { reads, otherTabWrites, editSource } = declared as Record<string, unknown>;
+  return {
+    reads: Array.isArray(reads) ? reads.filter((key): key is QueryKey => Array.isArray(key)) : undefined,
+    otherTabWrites: otherTabWrites === true ? true : undefined,
+    editSource: editSource === true ? true : undefined,
+  };
 }
 
 /** 이 조회가 written 아래 키를 읽는가(자기 키 또는 합쳐 읽는 키). */
@@ -187,10 +198,10 @@ export function createWriteSync<C extends Credentials>({
       return result;
     },
 
-    unknownWrite(failure, stillOnScreen) {
+    unknownWrite(failure, { here }) {
       queryClient.removeQueries({ type: 'inactive' });
       markUnknown(failure);
-      if (!stillOnScreen) void refresh([[]], () => true);
+      if (!here) void refresh([[]], () => true);
     },
 
     dispose() {

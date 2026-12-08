@@ -1,5 +1,5 @@
 // 파일 책임: 업무 쓰기 뒤 조회 다시 받기(같은 탭·같은 로그인의 다른 탭·쓰기 뒤 첫 조회의 헤더)를 검사한다.
-import { QueryObserver, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RequestFailure } from '../src/failure';
 import { createQueryClient, createWriteSync, type WriteSync } from '../src/query';
@@ -48,7 +48,7 @@ function reader(writes: WriteSync, sent: (Record<string, string> | undefined)[] 
     sent,
     options: (queryKey: QueryKey, meta?: Record<string, unknown>) => ({
       queryKey,
-      meta,
+      meta: meta && { writeSync: meta },
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         writes.read({ queryKey, signal }, async (headers) => {
           sent.push(headers);
@@ -116,7 +116,7 @@ describe('쓰기 뒤 첫 조회의 헤더', () => {
     expect(sent).toEqual([undefined, HEADERS]);
   });
 
-  it('로그인이 바뀌면 표시를 버리고, 이전 로그인에서 시작한 조회의 성공은 기록하지 않는다', async () => {
+  it('로그인이 바뀌면 표시를 버리고, 이전 로그인에서 시작한 조회의 늦은 성공은 새 로그인의 쓰기를 확인하지 않는다', async () => {
     const { writes, session } = tab();
     const signal = new AbortController().signal;
     const sent: (Record<string, string> | undefined)[] = [];
@@ -131,6 +131,57 @@ describe('쓰기 뒤 첫 조회의 헤더', () => {
     session.start({ accessToken: 'third' });
     await writes.read({ queryKey: ['orgs'], signal }, async (headers) => sent.push(headers));
     expect(sent).toEqual([HEADERS, HEADERS, undefined]);
+  });
+
+  it('취소된 조회는 응답이 와도 확인으로 치지 않는다', async () => {
+    const { writes } = tab();
+    const sent: (Record<string, string> | undefined)[] = [];
+    await writes.write([['orgs']], async () => 'ok');
+    const leaving = new AbortController();
+    await writes.read({ queryKey: ['orgs'], signal: leaving.signal }, async (headers) => {
+      sent.push(headers);
+      leaving.abort();
+      return 'late';
+    });
+    await writes.read({ queryKey: ['orgs'], signal: new AbortController().signal }, async (headers) => sent.push(headers));
+    expect(sent).toEqual([HEADERS, HEADERS]);
+  });
+
+  it('이전 로그인에서 결과를 모르게 끝난 쓰기는 새 로그인의 조회를 표시하지 않는다', async () => {
+    const { writes, session } = tab();
+    const signal = new AbortController().signal;
+    const sent: (Record<string, string> | undefined)[] = [];
+    await expect(
+      writes.write([['orgs']], async () => {
+        session.start({ accessToken: 'other' });
+        throw new RequestFailure({ kind: 'network', resultUnknown: true });
+      })
+    ).rejects.toThrow();
+    await writes.read({ queryKey: ['managers'], signal }, async (headers) => sent.push(headers));
+    expect(sent).toEqual([undefined]);
+  });
+
+  it('같은 결과 불명 실패를 쓰기와 화면 수명이 함께 알려도 한 번만 표시한다', async () => {
+    const { writes } = tab();
+    const signal = new AbortController().signal;
+    const sent: (Record<string, string> | undefined)[] = [];
+    const failure = new RequestFailure({ kind: 'network', resultUnknown: true });
+    await expect(writes.write([['orgs']], async () => Promise.reject(failure))).rejects.toBe(failure);
+    await writes.read({ queryKey: ['orgs'], signal }, async (headers) => sent.push(headers));
+    writes.unknownWrite(failure, { here: true });
+    await writes.read({ queryKey: ['orgs'], signal }, async (headers) => sent.push(headers));
+    expect(sent).toEqual([HEADERS, undefined]);
+  });
+
+  it('모양이 다른 meta(writeSync가 아닌 이름의 reads 등)가 있어도 저장은 성공으로 끝난다', async () => {
+    const { queryClient, writes } = tab();
+    const views = [
+      watch(queryClient, { queryKey: ['x'], meta: { reads: 'other-library', writeSync: { reads: 'broken' } }, queryFn: async () => 1 }),
+      watch(queryClient, { queryKey: ['y'], meta: { writeSync: null }, queryFn: async () => 1 }),
+    ];
+    await settle();
+    await expect(writes.write([['orgs']], async () => 'ok')).resolves.toBe('ok');
+    for (const view of views) view.stop();
   });
 
   it('헤더를 선언하지 않으면 늘 헤더 없이 읽는다', async () => {
@@ -191,7 +242,7 @@ describe('같은 탭에서 쓰기 뒤 다시 받기', () => {
   it('다른 조회를 읽는 합친 조회(reads)도 그 업무 쓰기 뒤 다시 받는다', async () => {
     const { queryClient, writes } = tab();
     const combined = vi.fn(async () => 'merged');
-    const view = watch(queryClient, { queryKey: ['performances', 'filters'], meta: { reads: [['managers'], ['orgs']] }, queryFn: combined, staleTime: Infinity });
+    const view = watch(queryClient, { queryKey: ['performances', 'filters'], meta: { writeSync: { reads: [['managers'], ['orgs']] } }, queryFn: combined, staleTime: Infinity });
     await settle();
     await writes.write([['orgs']], async () => 'ok');
     await settle();
@@ -248,11 +299,11 @@ describe('같은 탭에서 쓰기 뒤 다시 받기', () => {
     await settle();
     read.sent.length = 0;
     const failure = new RequestFailure({ kind: 'network', resultUnknown: true });
-    writes.unknownWrite(failure, true);
+    writes.unknownWrite(failure, { here: true });
     await settle();
     expect(queryClient.getQueryData(['orgs'])).toBeUndefined();
     expect(read.sent).toEqual([]);
-    writes.unknownWrite(failure, false);
+    writes.unknownWrite(failure, { here: false });
     await settle();
     expect(read.sent).toEqual([HEADERS]);
     view.stop();
@@ -282,8 +333,8 @@ describe('같은 로그인의 다른 탭', () => {
     const fromOther = vi.fn(async () => 'x');
     const fromSilent = vi.fn(async () => 'x');
     const views = [
-      watch(other.queryClient, { queryKey: ['managers'], meta: { otherTabWrites: true }, queryFn: fromOther, staleTime: Infinity }),
-      watch(silent.queryClient, { queryKey: ['managers'], meta: { otherTabWrites: true }, queryFn: fromSilent, staleTime: Infinity }),
+      watch(other.queryClient, { queryKey: ['managers'], meta: { writeSync: { otherTabWrites: true } }, queryFn: fromOther, staleTime: Infinity }),
+      watch(silent.queryClient, { queryKey: ['managers'], meta: { writeSync: { otherTabWrites: true } }, queryFn: fromSilent, staleTime: Infinity }),
     ];
     await settle();
     await a.writes.write([['managers']], async () => 'ok');
@@ -297,10 +348,74 @@ describe('같은 로그인의 다른 탭', () => {
     const a = tab();
     const b = tab(a.store);
     const combined = vi.fn(async () => 'merged');
-    const view = watch(b.queryClient, { queryKey: ['performances', 'filters'], meta: { otherTabWrites: true, reads: [['managers']] }, queryFn: combined, staleTime: Infinity });
+    const view = watch(b.queryClient, { queryKey: ['performances', 'filters'], meta: { writeSync: { otherTabWrites: true, reads: [['managers']] } }, queryFn: combined, staleTime: Infinity });
     await settle();
     await a.writes.write([['managers']], async () => 'ok');
     await vi.waitFor(() => expect(combined).toHaveBeenCalledTimes(2));
+    view.stop();
+  });
+
+  it('다른 탭 저장 전에 시작해 아직 끝나지 않은 첫 조회의 옛 응답은 결과가 되지 않는다', async () => {
+    const a = tab();
+    const b = tab(a.store);
+    let answer!: (value: string) => void;
+    const answers = ['before', 'after'];
+    const fetches = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          const value = answers.shift()!;
+          if (value === 'before') answer = resolve;
+          else resolve(value);
+        })
+    );
+    const view = watch(b.queryClient, { queryKey: ['managers'], meta: { writeSync: { otherTabWrites: true } }, queryFn: fetches, staleTime: Infinity });
+    await settle();
+    await a.writes.write([['managers']], async () => 'ok');
+    await vi.waitFor(() => expect(fetches).toHaveBeenCalledTimes(2));
+    answer('before');
+    await settle();
+    expect(b.queryClient.getQueryData(['managers'])).toBe('after');
+    view.stop();
+  });
+
+  it('알림을 받아 처리하는 사이 로그인이 바뀌면 이전 로그인의 알림으로 다시 받지 않는다', async () => {
+    const a = tab();
+    // 로그인 변경 때 캐시를 비우지 않는 QueryClient로, 동기화 자신의 확인만 본다.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 0 } } });
+    const session = createSession({ store: a.store, reissue: vi.fn() });
+    const writes = createWriteSync({ queryClient, session, tabChannel: 'test:writes', readAfterWrite: { headers: HEADERS } });
+    opened.push(writes);
+    const fetches = vi.fn(async () => 'x');
+    const view = watch(queryClient, { queryKey: ['managers'], meta: { writeSync: { otherTabWrites: true } }, queryFn: fetches, staleTime: Infinity });
+    await settle();
+    const cancel = queryClient.cancelQueries.bind(queryClient);
+    const cancelled = vi.spyOn(queryClient, 'cancelQueries').mockImplementation(async (...args) => {
+      session.start({ accessToken: 'next' });
+      return cancel(...args);
+    });
+    await a.writes.write([['managers']], async () => 'ok');
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalled());
+    await settle();
+    expect(fetches).toHaveBeenCalledTimes(1);
+    view.stop();
+  });
+
+  it('로그인이 바뀌면 새 로그인의 채널로 옮겨 듣고, 이전 로그인의 채널은 듣지 않는다', async () => {
+    const a = tab();
+    const b = tab(a.store);
+    const before = a.session.current()!.sessionId;
+    a.session.start({ accessToken: 'next' });
+    await settle();
+    const fetches = vi.fn(async () => 'x');
+    const view = watch(b.queryClient, { queryKey: ['managers'], meta: { writeSync: { otherTabWrites: true } }, queryFn: fetches, staleTime: Infinity });
+    await settle();
+    const stale = new BroadcastChannel(`test:writes:${before}`);
+    stale.postMessage([['managers']]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    stale.close();
+    expect(fetches).toHaveBeenCalledTimes(1);
+    await a.writes.write([['managers']], async () => 'ok');
+    await vi.waitFor(() => expect(fetches).toHaveBeenCalledTimes(2));
     view.stop();
   });
 });

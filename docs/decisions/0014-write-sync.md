@@ -5,9 +5,9 @@
 
 ## 결정
 
-- `/query`에 `createWriteSync`를 둔다. 쓰기는 바꾼 업무 키를, 조회는 meta로 읽는 키(`reads`)·다른 탭 반영(`otherTabWrites`)·수정 원본(`editSource`)을 선언한다. 같은 탭 다시 받기, 같은 로그인의 다른 탭 알림, 결과 불명 쓰기 처리, 쓰기 뒤 첫 조회의 헤더와 확인을 키트가 한 순서로 한다.
+- `/query`에 `createWriteSync`를 둔다. 쓰기는 바꾼 업무 키를, 조회는 meta `writeSync` 아래에 읽는 키(`reads`)·다른 탭 반영(`otherTabWrites`)·수정 원본(`editSource`)을 선언한다. 한 이름 아래 두어 다른 라이브러리·앱의 meta 이름과 섞이지 않고, 모양이 다른 값은 표시 없음으로 읽어 판정 오류가 완료된 저장을 실패로 바꾸지 않는다. 같은 탭 다시 받기, 같은 로그인의 다른 탭 알림, 결과 불명 쓰기 처리, 쓰기 뒤 첫 조회의 헤더와 확인을 키트가 한 순서로 한다.
 - 프로젝트가 정하는 값은 탭 채널 이름과 쓰기 뒤 첫 조회 헤더(서버 계약)뿐이다. 둘 다 생략할 수 있다.
-- 기존 `refreshAfterWrite`·mutation `meta.invalidates`는 그대로 둔다(단순한 같은 탭 갱신용).
+- 기존 `refreshAfterWrite`·mutation `meta.invalidates`는 그대로 둔다. 다른 탭·쓰기 뒤 첫 조회 헤더가 필요 없는 앱의 같은 탭 갱신용이다. `createWriteSync`를 쓰는 앱은 업무 쓰기를 모두 `write`로 보내고 두 경로를 같은 쓰기에 함께 걸지 않는다(무효화가 겹치고 쓰기 뒤 첫 조회 표시가 빠진다).
 
 ## 이유
 
