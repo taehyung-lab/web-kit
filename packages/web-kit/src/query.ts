@@ -11,6 +11,8 @@ import {
 import { isRequestFailure, type FailureKind } from './failure';
 import type { Credentials, Session } from './session/session';
 
+export { createWriteSync, type WriteSync, type WriteSyncMeta } from './write-sync';
+
 /** 자동 재시도 대상. 나머지(429·contract 포함)는 자동 재시도하지 않는다. */
 const RETRYABLE: ReadonlySet<FailureKind> = new Set(['network', 'timeout', 'server-error']);
 

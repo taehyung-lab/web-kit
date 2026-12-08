@@ -74,6 +74,12 @@ description: API 호출·응답 봉투·실패 처리·세션 저장과 탭 동�
   - 조회 상태에 남은 실패를 문구로 바꾸는 자리(`ListDefaults`·`RecordViewDefaults`의 `renderFailure`)는 `lifetime.isHandled(failure)`가 참이면 `null`을 돌려 다시 쓰지 않는다.
   - 취소, 그리고 로그인한 상태에서 시작해 로그인이 끝나거나 바뀐 뒤 끝난 실행은 `onFailure`를 부르지 않는다. 로그인 없이 시작한 실행(로그인 요청)은 시작한 화면에 있는 동안 그 실행이 세션을 열어도 같은 실행이고, 화면을 떠난 뒤 열린 세션에는 결과를 넘기지 않는다. 연달아 이동해도 정리한 조회는 최종 도착 때 한 번에 다시 받고, 이동 중에 실패한 조회는 알리지 않고 도착한 화면이 쓰면 다시 받는다.
   - 쓰기 성공 뒤 갱신은 `/query`의 `refreshAfterWrite(queryClient, key)`를 요청 함수 안에서 성공 직후 부른다(진행 중 조회를 먼저 끊고 무효화한다). 그 함수는 화면을 떠나도 끝까지 실행되므로 지금 보는 화면의 데이터가 갱신된다.
+  - 업무 쓰기 뒤 동기화가 여러 화면·탭에 걸치면 `/query`의 `createWriteSync({ queryClient, session, tabChannel?, readAfterWrite? })`를 앱 실행 기반에서 한 번 만든다([결정 0014](../../references/docs/decisions/0014-write-sync.md)).
+    - `write(keys, run)`: 업무 쓰기. 성공하면(시작한 로그인 그대로일 때) 화면에 없는 그 업무 캐시를 버리고, 진행 중인 옛 조회를 끊고, 보고 있는 조회를 다시 받고, 같은 로그인의 다른 탭에 키를 알린다. `keys`가 `[]`면 다시 받을 조회가 없는 쓰기다. 반영 여부를 모르는 실패(`resultUnknown`)는 모든 조회를 표시한다.
+    - `read({ queryKey, signal }, headers => 요청)`: 업무 조회의 `queryFn` 안에서 감싼다. 쓰기 뒤 그 조회가 처음 성공할 때까지 `readAfterWrite.headers`(서버 계약, 예: 쓰기 DB에서 읽기)를 넘긴다. 실패·취소는 확인으로 치지 않는다.
+    - `unknownWrite(failure, stillOnScreen)`: `createLifetime`의 `onFailure`에서 결과 불명 쓰기(`place: 'action'`)를 받았을 때 부른다. 시작한 화면을 떠났으면 지금 화면도 다시 받는다.
+    - 조회 meta(`WriteSyncMeta`): `reads`(합친 조회가 읽는 다른 조회 키), `otherTabWrites: true`(다른 탭 쓰기에도 다시 받기), `editSource: true`(수정 원본. 그 화면이 보낸 쓰기 뒤에는 다시 받지 않는다). 업무 조회 입구가 붙이고 화면 코드는 적지 않는다.
+    - 탭 통신은 `tabChannel` 이름에 로그인(`sessionId`)을 붙여 같은 로그인끼리만 듣는다. 로그인이 끝나거나 바뀌면 표시·확인·채널을 모두 바꾼다.
 
 ## 프로젝트 연결
 
