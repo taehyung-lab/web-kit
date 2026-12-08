@@ -2,7 +2,7 @@
 
 ## 12.0.0-rc.13
 
-소비 프로젝트가 registry 복사본에 직접 만들던 공통 동작(배열 줄 추가·Enter, 실패 뒤 버튼, 폼 칸 접근성·선택지 정리)을 원본으로 옮기고, 서버 선택지 칸의 주소 처리를 키트가 맡는다. registry `form`·`dialog`·`list`·`choice`를 갱신하고 복사본의 같은 수정은 지운다. 새 동작은 앱이 선언할 때만 켜진다(`arrayRowEnter`, `canSendAgain`, `allLabel`). 기존 동작이 바뀌는 곳은 `Form.Select`의 선택지 밖 값 정리와 필수 문구 `noOptions`다.
+소비 프로젝트가 registry 복사본에 직접 만들던 공통 동작(배열 줄 추가·Enter, 실패 뒤 버튼, 폼 칸 접근성·선택지 정리)을 원본으로 옮기고, 서버 선택지 칸의 주소 처리를 키트가 맡는다. registry `form`·`dialog`·`list`·`choice`를 갱신하고 복사본의 같은 수정은 지운다. 새 동작 대부분은 앱이 선언할 때만 켜진다(`arrayRowEnter`, `canSendAgain`, 빈 다중 목록 필터의 `allLabel` 요약). 선언 없이 바뀌는 것: `Form.Select`의 선택지 밖 값 정리, 필수 문구 `noOptions`, `List.FilterDetails` 안 칸은 처음 펼칠 때 그림(접힌 칸을 찾던 검사는 먼저 펼친다), 이미 `List.Choice`(다중)에 `allLabel`을 주던 목록 필터는 빈 값 요약이 이름 나열에서 그 글자로 바뀜, 일괄 확인창은 같은 실패·결과 불명 문구를 한 번만 보임.
 
 ### 검색
 

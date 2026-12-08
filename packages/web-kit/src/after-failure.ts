@@ -2,6 +2,7 @@
 /**
  * 요청이 이 실패로 끝났을 때 같은 요청을 다시 보내도 되는가. 앱이 한 곳(registry `DialogDefaults confirmation.canSendAgain`)에서
  * 선언하고, 확인창과 목록 일괄 작업 확인창이 같은 판정을 쓴다. 받는 값은 요청이 던진 실패 그대로다. 선언하지 않으면 늘 다시 보낼 수 있다.
+ * 화면을 그리는 중에 불리므로 순수하고 예외를 던지지 않아야 한다.
  */
 export type CanSendAgain = (failure: unknown) => boolean;
 

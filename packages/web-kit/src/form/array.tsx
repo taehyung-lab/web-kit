@@ -194,7 +194,11 @@ function Rows<TItem>({
     }
     setIssueShown(false);
     const index = items.length;
-    void Promise.resolve(add()).then(() => focusRow(index));
+    // add가 거부되면 줄이 늘지 않았으니 초점을 옮기지 않는다. 거부는 add 쪽이 알리고 여기서는 처리하지 않은 거부로 남기지 않는다.
+    void Promise.resolve(add()).then(
+      () => focusRow(index),
+      () => undefined,
+    );
   }
 
   const rows: FormArrayRows<TItem> = {
