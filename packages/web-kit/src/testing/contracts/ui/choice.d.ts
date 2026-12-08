@@ -10,6 +10,8 @@ export interface ChoiceProps {
     readonly appearance?: 'vertical' | 'horizontal' | 'dropdown' | 'menu' | 'search';
     readonly label: string;
     readonly allLabel?: string;
+    /** 값이 제한 없음(전체)이다. 다중 선택에 allLabel이 있으면 요약이 allLabel이다(목록 필터가 넘긴다). */
+    readonly unrestricted?: boolean;
     readonly placeholder?: string;
     /** 이 이름을 주면 단일 선택을 비우는 동작을 제공한다. placeholder와는 별개다. */
     readonly clearLabel?: string;

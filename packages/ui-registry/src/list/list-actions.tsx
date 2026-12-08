@@ -13,7 +13,7 @@ import {
 } from '@boosterlab/web-kit/list';
 import { cn } from 'cn';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AlertDialog, ConfirmDialog } from '../dialog';
+import { AlertDialog, ConfirmDialog, useCanSendAgain } from '../dialog';
 import { Pending } from '../pending';
 import { SelectBox } from '../select-box';
 import {
@@ -150,6 +150,7 @@ function BulkConfirm({
   result,
   onAcknowledge,
   returnFocus,
+  closeOnly,
 }: {
   readonly open: boolean;
   readonly title: string;
@@ -166,7 +167,11 @@ function BulkConfirm({
   readonly result?: BulkResultDialog;
   readonly onAcknowledge: () => void;
   readonly returnFocus: RefObject<HTMLButtonElement | null>;
+  /** 요청이 나간 뒤 실패가 다시 보내도 같은 결과다(useBulkConfirmation afterFailure 'close'). 실행 버튼 없이 [닫기]만. */
+  readonly closeOnly: boolean;
 }) {
+  // 결과 불명 안내가 실패 문구와 같은 글이면 한 번만 보인다(문자열이 같을 때만 같은 문구로 본다).
+  const unknownText = errorText === unknownMessage ? null : unknownMessage;
   return (
     <>
       <ConfirmDialog
@@ -174,6 +179,7 @@ function BulkConfirm({
         title={result?.title ?? title}
         pending={result === undefined && (running || recovery?.pending)}
         acknowledge={result !== undefined}
+        closeOnly={result === undefined && closeOnly}
         returnFocus={returnFocus}
         confirmLabel={recovery ? reloadLabel : confirmLabel}
         cancelLabel={cancelLabel}
@@ -185,7 +191,9 @@ function BulkConfirm({
         {result !== undefined ? (
           <div className="max-h-[50dvh] overflow-y-auto break-words">{result.body}</div>
         ) : recovery ? (
-          <p>{unknownMessage}</p>
+          unknownText === null ? null : (
+            <p>{unknownText}</p>
+          )
         ) : open ? (
           body
         ) : null}
@@ -197,7 +205,7 @@ function BulkConfirm({
       </ConfirmDialog>
       {!open && recovery && (
         <div role="alert">
-          <p>{unknownMessage}</p>
+          {unknownText === null ? null : <p>{unknownText}</p>}
           <Button type="button" disabled={recovery.pending} onClick={() => void recovery.run()}>
             {reloadLabel}
           </Button>
@@ -245,6 +253,7 @@ function BulkAction<T>({
   const { model, copy } = context;
   const trigger = useRef<HTMLButtonElement>(null);
   const result = useBulkResultDialog(onCompleted, resultDialog);
+  const canSendAgain = useCanSendAgain();
   const binding = useBulkConfirmation({ model, run, onCompleted: result.complete, refusalReason });
   const { pending, confirm, open, cancel, dismiss, recovery } = binding;
   const shown = useBulkPresentation(binding, context);
@@ -280,6 +289,7 @@ function BulkAction<T>({
         result={result.dialog}
         onAcknowledge={result.acknowledge}
         returnFocus={trigger}
+        closeOnly={binding.afterFailure(canSendAgain) === 'close'}
       />
     </>
   );
@@ -353,6 +363,7 @@ function BulkSelectAction<V extends string, T = unknown>({
       : null;
   const trigger = useRef<HTMLButtonElement>(null);
   const result = useBulkResultDialog(onCompleted, resultDialog);
+  const canSendAgain = useCanSendAgain();
   const binding = useBulkConfirmation<T, V>({
     model,
     choice: choice ?? undefined,
@@ -414,6 +425,7 @@ function BulkSelectAction<V extends string, T = unknown>({
         result={result.dialog}
         onAcknowledge={result.acknowledge}
         returnFocus={trigger}
+        closeOnly={binding.afterFailure(canSendAgain) === 'close'}
       />
     </fieldset>
   );

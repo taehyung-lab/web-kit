@@ -10,6 +10,11 @@ export interface ChoiceBindingOptions {
   readonly multiple?: boolean;
   readonly label: string;
   readonly allLabel?: string;
+  /**
+   * 값이 제한 없음(전체)을 뜻하는 상태다. 다중 선택에 allLabel이 있으면 요약을 고른 이름 대신 allLabel로 보인다.
+   * 목록 필터(registry List.Choice)가 빈 값=전체일 때 넘긴다. 폼처럼 모두 고른 값은 이름을 그대로 잇는다(넘기지 않는다).
+   */
+  readonly unrestricted?: boolean;
   readonly placeholder?: string;
   /** 이 이름을 주면 단일 선택을 비우는 동작을 제공한다. placeholder와는 별개다. */
   readonly clearLabel?: string;
@@ -92,7 +97,10 @@ export function useChoiceBinding(props: ChoiceBindingOptions) {
   const selected = Array.isArray(effective) ? effective : typeof effective === 'string' ? [effective] : [];
   const names = useRef(new Map<string, string>());
   for (const item of [...treeLeafNodes(nodes), ...treeLeafNodes(result.nodes)]) names.current.set(item.value, item.label);
-  const summary = selected.length === 0 ? (props.placeholder ?? label) : selected.map((id) => names.current.get(id) ?? id).join(', ');
+  const summary =
+    props.unrestricted === true && props.multiple === true && props.allLabel !== undefined
+      ? props.allLabel
+      : selected.length === 0 ? (props.placeholder ?? label) : selected.map((id) => names.current.get(id) ?? id).join(', ');
   const control = {
     id,
     'aria-label': label,
