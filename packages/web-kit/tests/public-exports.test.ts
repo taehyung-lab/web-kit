@@ -95,6 +95,7 @@ const expected = {
     "useListVirtualRows"
   ],
   "dialog": [
+    "confirmationAfterFailure",
     "useAcknowledgeBinding",
     "useConfirmBinding",
     "useConfirmationState",

@@ -226,7 +226,10 @@
       "list-choice-search",
       "keyword-separators",
       "list-empty-filtered",
-      "list-details-period"
+      "list-details-period",
+      "list-details-lazy",
+      "list-choice-all-summary",
+      "bulk-failure-next"
     ],
     "connections": [
       "list-ui.test.tsx"

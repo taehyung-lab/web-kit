@@ -2,8 +2,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useFullPageProgress } from "./full-page-progress";
 import { useLifetime, useVisit, type ActionDescription } from "./lifetime";
+import {
+  requestAfterFailure,
+  type AfterFailure,
+  type CanSendAgain,
+} from "./after-failure";
 
-type ConfirmationState<T, F> =
+export type { AfterFailure, CanSendAgain };
+
+export type ConfirmationState<T, F> =
   | { readonly kind: "closed" }
   | {
       readonly kind: "open";
@@ -11,7 +18,24 @@ type ConfirmationState<T, F> =
       readonly pending: boolean;
       readonly failure: F | undefined;
       readonly completed?: boolean;
+      /** 요청(run) 단계가 던진 실패 그대로. 다시 보내도 되는가의 판정(CanSendAgain)이 받는다. */
+      readonly requestFailure?: unknown;
     };
+
+
+/**
+ * 확인창 상태(useConfirmationState().state)가 보이는 실패 뒤의 실행 버튼(AfterFailure). 실패가 없으면 undefined.
+ * 완료 처리만 실패했으면(completed) 판정과 상관없이 retry-completion, 요청이 실패했으면 canSendAgain(요청이 던진 실패)로 retry·close다.
+ * registry ConfirmationDialog가 DialogDefaults confirmation.canSendAgain을 넘겨 부른다.
+ */
+export function confirmationAfterFailure(
+  state: ConfirmationState<unknown, unknown>,
+  canSendAgain?: CanSendAgain,
+): AfterFailure | undefined {
+  if (state.kind !== "open" || state.failure === undefined) return undefined;
+  if (state.completed) return "retry-completion";
+  return requestAfterFailure(state.requestFailure, canSendAgain);
+}
 
 /**
  * 확인 → 실행 → 닫기/재시도를 한 수명으로 관리한다.
@@ -158,7 +182,9 @@ export function useConfirmationState<T, F, R = unknown>({
           values: requested.values,
           pending: false,
           failure: result.failure,
-          ...(committed.current === undefined ? {} : { completed: true }),
+          ...(committed.current === undefined
+            ? { requestFailure: error }
+            : { completed: true }),
         });
     }
   }

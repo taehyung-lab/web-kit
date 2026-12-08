@@ -14,6 +14,7 @@ import type { SearchMeta, SearchMetaEntry } from '../search/list-search';
 import type { DraftIssue, KeywordInput, ListStatus } from './use-list';
 import { useVisit, type ActionDescription } from '../lifetime';
 import { filterFieldKeys, isFieldFiltered } from './filtered';
+import { requestAfterFailure, type AfterFailure, type CanSendAgain } from '../after-failure';
 
 /** 기본 UI가 읽는 목록 상태(useList 결과와 같은 모양). */
 export interface ListModel<Row = any, D extends object = any> {
@@ -117,6 +118,8 @@ export function useListFilterBinding(model: ListModel) {
  * 검색 확정·초기화·검증 사건에 맞춰 상세 필터를 펼친다. names는 접힌 칸의 이름(다른 부품의 name)이다.
  * 처음에는 닫히고, 그 칸들의 확정 조건에 걸러 내는 값이 있으면(빈 결과의 filtered와 같은 칸 규칙, 기간 기준만 있으면 아님) 펼친 채 시작한다.
  * 선언에 없는 이름·페이지·정렬·기간의 주소 키는 칸 이름이 아니라 오류다.
+ * rendered는 안의 칸을 그릴지다: 처음 펼칠 때 true가 되고 다시 접어도 true로 남는다(펼친 채 시작하면 처음부터 true).
+ * 접힌 영역 자체(id)는 늘 그려 펼침 버튼의 aria-controls 대상이 있게 한다.
  */
 export function useListDetailsBinding(model: ListModel, names: readonly string[]) {
   const keys = names.flatMap((name) => filterFieldKeys(model, name));
@@ -136,7 +139,10 @@ export function useListDetailsBinding(model: ListModel, names: readonly string[]
     setSeen(signature);
     setOpen(active || invalid);
   }
-  return { open, id, toggle: () => setOpen(!open) };
+  // 안의 칸은 처음 펼칠 때 그린다(접힌 칸의 선택지 조회가 첫 진입에 나가지 않는다). 한 번 그린 뒤에는 접어도 남긴다(초점·조회 캐시 유지).
+  const [rendered, setRendered] = useState(open);
+  if (open && !rendered) setRendered(true);
+  return { open, rendered: open || rendered, id, toggle: () => setOpen(!open) };
 }
 
 /** 일괄 작업을 요청 없이 거절한 이유. 고른 행이 없거나(no-selection) 업무가 거절했다(refused, message는 refusalReason이 돌려준 사유). */
@@ -160,6 +166,8 @@ export interface BulkResult<T = unknown> extends BulkRunResult<T> {
  * - locked: 지금은 어떤 경우에도 실행할 수 없다(이전 결과 표시 중·실행 중·반영 여부 확인 필요).
  * - unavailable: 눌러도 요청 없이 거절될 이유(고른 행 없음). 잠글지, 눌렀을 때 refusal로 알릴지는 UI가 고른다.
  * - refusal: open·confirm이 요청 없이 거절한 이유(업무 거절 사유 포함). failure: 실행 뒤 실패.
+ * - afterFailure(canSendAgain): 실패 뒤 확인창의 실행 버튼. 반영 여부를 모르는 실패(recovery)는 판정보다 먼저 'reload'([목록 다시 조회]만),
+ *   요청이 나간 뒤 실패는 앱 판정(DialogDefaults confirmation.canSendAgain)으로 'retry'·'close', 실패가 없으면 undefined다.
  * 열린 확인·거절·실패 안내는 그 방문의 것이다. 방문이 바뀌면(lifetime.ts) 닫는다.
  * onCompleted는 실행 결과가 이 화면에 전달될 때만 부른다(부분 결과 안내 등). 실행 중 방문이 바뀌었으면 부르지 않는다.
  */
@@ -236,6 +244,11 @@ export function useBulkConfirmation<T, V = undefined>({ model, run, refusalReaso
       },
     },
     locked,
+    afterFailure: (canSendAgain?: CanSendAgain): AfterFailure | undefined => {
+      // 순서가 보장이다: 결과 불명에 재실행 판정이 앞서면 같은 일괄 변경이 두 번 나갈 수 있다.
+      if (model.selection.failure !== undefined) return 'reload';
+      return failure === undefined ? undefined : requestAfterFailure(failure, canSendAgain);
+    },
     unavailable: model.selection.selectedIds.length === 0 ? ('no-selection' as const) : undefined,
     open: () => {
       if (running.current || locked) return;
@@ -273,18 +286,19 @@ export function useListChoiceBinding(model: ListModel, searchName: string, nodes
 
 /**
  * 목록 필터의 다중 선택 값 규칙: 비면 제한 없음이라 전체가 체크로 보이고, 모두 고르면 다시 비운다.
- * 마지막 선택을 해제하면 제한 없음으로 돌아간다.
- * 단일·서버 검색(선택지 전체를 모름)·필수 칸은 값을 그대로 쓴다.
+ * 마지막 선택을 해제하면 제한 없음으로 돌아간다. unrestricted(value)는 그 값이 제한 없음인가다(선택 칸의 요약이 allLabel을 보인다).
+ * 단일·서버 검색(선택지 전체를 모름)·필수 칸은 값을 그대로 쓰고 제한 없음 상태가 없다.
  */
 export function listChoiceValue(choices: readonly ChoiceNode[], rule: { readonly multiple?: boolean; readonly search?: unknown; readonly required?: boolean }) {
   if (rule.multiple !== true || rule.search !== undefined || rule.required === true) {
-    return { view: (value: ChoiceValue): ChoiceValue => value, commit: (next: ChoiceValue, _current: ChoiceValue): ChoiceValue => next };
+    return { view: (value: ChoiceValue): ChoiceValue => value, commit: (next: ChoiceValue, _current: ChoiceValue): ChoiceValue => next, unrestricted: (_value: ChoiceValue) => false };
   }
   const leaves = treeLeaves(choices);
   const asList = (value: ChoiceValue): readonly string[] => (Array.isArray(value) ? value : typeof value === 'string' ? [value] : []);
   return {
     view: (value: ChoiceValue): ChoiceValue => viewFilterSelection(asList(value), leaves),
     commit: (next: ChoiceValue, current: ChoiceValue): ChoiceValue => commitFilterSelection(asList(next), asList(current), leaves),
+    unrestricted: (value: ChoiceValue) => asList(value).length === 0,
   };
 }
 

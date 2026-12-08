@@ -12,6 +12,7 @@ import { connectSearch, defineSearch, type SearchDefinition } from '../../search
 import { arrayKeywordCodec, dateRange, definePolicy, listSearch, paging } from '../../search/list-search';
 import type * as Contract2 from '../contracts/ui';
 import { useList, type ListPage } from '../../list/use-list';
+import { RequestFailure } from '../../failure';
 import { conformanceTitle, type ConformanceTarget } from '../target.mjs';
 import { dialogDefaultsWrapper, renderUnder, type DialogDefaultsParts } from '../copy-defaults';
 type ListColumn<T> = Contract0.ListColumn<T>;
@@ -75,6 +76,10 @@ function mount(
     def?: SearchDefinition<Fields>;
     initial?: Record<string, unknown>;
     lifetime?: Lifetime;
+    /** 앱 맨 위 DialogDefaults confirmation.canSendAgain(실패 뒤 같은 요청을 다시 보내도 되는가). */
+    canSendAgain?: (failure: unknown) => boolean;
+    messages?: Parameters<typeof List>[0]['messages'];
+    renderFailure?: Parameters<typeof List>[0]['renderFailure'];
   } = {},
 ) {
   const fetch = vi.fn(options.fetch ?? (async () => ({ rows: [{ id: 'a' }, { id: 'b' }], total: 2 })));
@@ -93,17 +98,22 @@ function mount(
       rowId: (row) => row.id,
       periods: [['from', 'to']],
     });
-    return <List model={model}>{layout(model)}</List>;
+    return <List model={model} messages={options.messages} renderFailure={options.renderFailure}>{layout(model)}</List>;
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
+  const app = options.lifetime ? (
+    <LifetimeProvider lifetime={options.lifetime}>
+      <App />
+    </LifetimeProvider>
+  ) : <App />;
   render(
     <QueryClientProvider client={client}>
-      {options.lifetime ? (
-        <LifetimeProvider lifetime={options.lifetime}>
-          <App />
-        </LifetimeProvider>
-      ) : <App />}
+      {options.canSendAgain === undefined ? app : (
+        <copy.DialogDefaults labels={copy.defaultDialogLabels} confirmation={{ canSendAgain: options.canSendAgain }}>
+          {app}
+        </copy.DialogDefaults>
+      )}
     </QueryClientProvider>,
   );
   return { fetch, navigations };
@@ -868,6 +878,117 @@ it(title('list-choice-search', '서버 검색은 현재 결과에 없는 기존 
   fireEvent.click(screen.getByRole('button', { name: '검색' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(fetch.mock.lastCall?.[0]).toMatchObject({ tags: ['a', 'x'] });
+});
+
+// 2026-12-09: 접힌 상세 검색 안의 칸은 처음 펼칠 때 그린다(첫 진입에 상세 칸의 선택지 조회가 미리 나가지 않는다).
+it(title('list-details-lazy', '접힌 상세 검색 안의 선택 칸은 처음 펼칠 때 그려 선택지를 조회하고, 접어도 그 칸을 유지하며, 주소에 값이 있으면 처음부터 그린다'), async () => {
+  const options = vi.fn(async () => ['a', 'b']);
+  const def = defineSearch({ fields: { ...definition.fields, tags: { ...definition.fields.tags, check: {
+    options: () => ({ queryKey: ['lazy-tags'], queryFn: options }),
+    allowed: (values: string[]) => values,
+    tree: (values: string[]) => values.map((value) => ({ value, label: value })),
+  } } } });
+  const layout = () => <List.Filter>
+    <List.FilterDetails names={['tags']}><List.Choice name="tags" label="상세 분류" multiple /></List.FilterDetails>
+    <List.FilterActions />
+  </List.Filter>;
+  const { fetch } = mount(layout, { def });
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  const toggle = screen.getByRole('button', { name: '상세 검색' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  // 펼침 버튼이 가리키는 영역은 접혀 있어도 문서에 있다(aria-controls).
+  expect(document.getElementById(toggle.getAttribute('aria-controls')!)).not.toBeNull();
+  expect(screen.queryAllByText('상세 분류')).toHaveLength(0);
+  expect(options).not.toHaveBeenCalled();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(options).toHaveBeenCalledTimes(1));
+  expect(screen.queryAllByText('상세 분류').length).toBeGreaterThan(0);
+  // 접었다 다시 펴도 칸을 다시 만들지 않는다(다시 그렸다면 선택지를 또 조회한다).
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryAllByText('상세 분류').length).toBeGreaterThan(0);
+  fireEvent.click(toggle);
+  await act(async () => {});
+  expect(options).toHaveBeenCalledTimes(1);
+  cleanup();
+  clients.forEach((client) => client.clear());
+  // 주소에 값이 있으면 펼친 채 시작하고 주소 확인이 선택지를 받는다.
+  options.mockClear();
+  mount(layout, { def, initial: { tags: ['a'] } });
+  expect(screen.getByRole('button', { name: '상세 검색' }).getAttribute('aria-expanded')).toBe('true');
+  expect(screen.queryAllByText('상세 분류').length).toBeGreaterThan(0);
+  await waitFor(() => expect(options).toHaveBeenCalled());
+});
+
+// 2026-12-09 사용자 결정: 목록 검색에서 비어 있는(제한 없음) 여러 개 고르기 칸은 「전체」로 보인다.
+it(title('list-choice-all-summary', '목록 다중 선택이 비어 제한 없음이면 요약은 allLabel이고, 일부만 고르면 고른 이름이다'), async () => {
+  mount(() => <List.Filter>
+    <List.Choice name="tags" label="분류" multiple allLabel="전체" appearance="dropdown" nodes={[
+      { value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' },
+    ]} />
+  </List.Filter>, { initial: { tags: [] } });
+  const trigger = screen.getByRole('button', { name: '분류' });
+  expect(trigger.textContent).toBe('전체');
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Beta' }));
+  await waitFor(() => expect(model.draft.tags).toEqual(['a']));
+  expect(trigger.textContent).toBe('Alpha');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Beta' }));
+  await waitFor(() => expect(model.draft.tags).toEqual([]));
+  expect(trigger.textContent).toBe('전체');
+});
+
+it(title('bulk-failure-next', '일괄 실패 뒤: 결과 불명은 앱 판정보다 먼저 [목록 다시 조회], 앱 판정이 거절하면 실행 버튼 없이 [닫기]에 초점, 허용하면 다시 실행, 같은 문구는 한 번만'), async () => {
+  const refused = new Error('refused');
+  const network = new Error('network');
+  const unknown = new RequestFailure({ kind: 'contract', resultUnknown: true });
+  const run = vi.fn<(ids: readonly string[]) => Promise<{ completedIds: readonly string[] }>>()
+    .mockRejectedValueOnce(refused)
+    .mockRejectedValueOnce(network)
+    .mockRejectedValueOnce(unknown);
+  // 결과 불명도 "다시 보내면 안 됨"으로 답한다: 그래도 [목록 다시 조회]가 앞선다.
+  const canSendAgain = vi.fn((failure: unknown) => failure === network);
+  const same = '같은 안내 문구';
+  mount(() => (
+    <List.Result>
+      <List.Actions>
+        <List.BulkAction label="일괄 저장" run={run} />
+      </List.Actions>
+      <List.Table columns={columns} rowId={(row) => row.id} selectionColumn />
+    </List.Result>
+  ), {
+    canSendAgain,
+    messages: { resultUnknown: same },
+    renderFailure: (failure) => (failure === unknown ? same : failure === refused ? '거절' : '끊김'),
+  });
+  await screen.findByText('a');
+  fireEvent.click(screen.getByRole('checkbox', { name: '이 페이지 전체 선택' }));
+  const start = screen.getByRole('button', { name: '일괄 저장' });
+  fireEvent.click(start);
+  let dialog = screen.getByRole('alertdialog');
+  await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: '확인' })); });
+  await within(dialog).findByText('거절');
+  // 다시 보내도 같은 결과: 실행 버튼을 빼고 [닫기]만, 초점은 [닫기].
+  const close = within(dialog).getByRole('button', { name: '닫기' });
+  expect(within(dialog).getAllByRole('button')).toEqual([close]);
+  await waitFor(() => expect(document.activeElement).toBe(close));
+  fireEvent.click(close);
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(run).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(start);
+  dialog = screen.getByRole('alertdialog');
+  await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: '확인' })); });
+  await within(dialog).findByText('끊김');
+  // 다시 보내 볼 수 있는 실패: 실행 버튼이 남는다.
+  expect(within(dialog).getByRole('button', { name: '취소' })).toBeTruthy();
+  await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: '확인' })); });
+  expect(run).toHaveBeenCalledTimes(3);
+  // 결과 불명: 앱 판정과 상관없이 [목록 다시 조회]만 실행할 수 있고, 같은 문구는 한 번만 보인다.
+  await within(dialog).findByRole('button', { name: '목록 다시 조회' });
+  expect(within(dialog).queryByRole('button', { name: '확인' })).toBeNull();
+  expect(within(dialog).queryByRole('button', { name: '닫기' })).toBeNull();
+  expect(within(dialog).getAllByText(same)).toHaveLength(1);
 });
 
 }

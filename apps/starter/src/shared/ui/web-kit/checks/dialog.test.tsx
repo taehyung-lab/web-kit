@@ -111,3 +111,37 @@ it('fails loudly when neither the app nor the screen gives a failure renderer', 
     '<ConfirmationDialog> requires renderFailure or <DialogDefaults confirmation> above it'
   );
 });
+
+it('leaves only [close] with focus when the app says the failed request would fail again', async () => {
+  render(
+    <DialogDefaults
+      labels={defaultDialogLabels}
+      confirmation={{ renderFailure: (failure) => String(failure), canSendAgain: () => false }}
+    >
+      <FailingConfirmation />
+    </DialogDefaults>
+  );
+  fireEvent.click(screen.getByText('open'));
+  fireEvent.click(await screen.findByRole('button', { name: defaultDialogLabels.confirm }));
+  const close = await screen.findByRole('button', { name: defaultDialogLabels.close });
+  expect(screen.queryByRole('button', { name: defaultDialogLabels.confirm })).toBeNull();
+  expect(document.activeElement).toBe(close);
+});
+
+it('keeps retrying the follow-up even when the app refuses to resend the request', async () => {
+  render(
+    <DialogDefaults
+      labels={defaultDialogLabels}
+      confirmation={{
+        renderFailure: (failure) => String(failure),
+        retryLabel: 'APP RETRY',
+        canSendAgain: () => false,
+      }}
+    >
+      <CompletionFailingConfirmation />
+    </DialogDefaults>
+  );
+  fireEvent.click(screen.getByText('open'));
+  fireEvent.click(await screen.findByRole('button', { name: defaultDialogLabels.confirm }));
+  expect(await screen.findByRole('button', { name: 'APP RETRY' })).toBeTruthy();
+});

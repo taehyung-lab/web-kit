@@ -47,6 +47,8 @@ declare const defaultMessages: {
 };
 export type ListMessages = Omit<typeof defaultMessages, 'fieldOptionsFailed'> & {
     readonly fieldOptionsFailed?: string;
+    readonly reload?: string;
+    readonly resultUnknown?: string;
 };
 /** 실패가 보이는 자리. list는 결과 없는 조회 실패, refresh는 이전 결과 유지 중 실패, action·download는 쓰기 실패다. */
 export type FailurePlace = 'list' | 'refresh' | 'action' | 'download';
