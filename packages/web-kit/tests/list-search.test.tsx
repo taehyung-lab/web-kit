@@ -26,6 +26,7 @@ import {
   type KeywordCodec,
 } from '../src/search/list-search';
 import { useList } from '../src/list/use-list';
+import { createLifetime, LifetimeProvider, type Lifetime } from '../src/lifetime';
 
 /** 시험용 문자열 표현: `field:value|field:value`. */
 const pipeCodec: KeywordCodec = {
@@ -44,7 +45,7 @@ const policy = definePolicy({
   sortFirst: 'desc',
   keywords: { codec: pipeCodec, split: ';', pending: 'include' },
   choices: { format: 'comma', allToken: 'all' },
-  dateRange: { entry: 'paired', keys: { type: 'dateType', from: 'startDate', to: 'endDate' } },
+  dateRange: { entry: 'paired', keys: { type: 'dateType', from: 'startDate', to: 'endDate', all: 'period' } },
 });
 const declaration = listSearch({
   policy,
@@ -64,7 +65,7 @@ afterEach(cleanup);
 describe('listSearch 주소 읽기', () => {
   it('종류마다 주소 키를 만든다(기간·페이지·정렬은 정책 키)', () => {
     expect(Object.keys(search.fields).sort()).toEqual(
-      ['dateType', 'endDate', 'kind', 'order', 'page', 'pageSize', 'search', 'sort', 'startDate', 'statuses'].sort(),
+      ['dateType', 'endDate', 'kind', 'order', 'page', 'pageSize', 'period', 'search', 'sort', 'startDate', 'statuses'].sort(),
     );
     expect(search.view).toMatchObject({ page: 'page', size: 'pageSize', sort: 'sort', order: 'order' });
     expect(search.sortFirst).toBe('desc');
@@ -100,7 +101,57 @@ describe('listSearch 주소 읽기', () => {
     );
     expect(open.read({ startDate: '2026-10-02' })).toEqual({ startDate: '2026-10-02' });
     expect(open.read({ startDate: '2026-10-02', endDate: '2026-10-01' })).toEqual({});
-    expect(Object.keys(open.fields)).toEqual(['startDate', 'endDate']);
+    expect(Object.keys(open.fields)).toEqual(['startDate', 'endDate', 'period']);
+  });
+
+  describe('기간 선택', () => {
+    const month = { value: { unit: 'month', amount: -1 } } as const;
+    const withDefault = (today: string) =>
+      connectSearch(
+        listSearch({
+          policy: { ...policy, dateRange: { ...policy.dateRange, today: () => today } },
+          fields: { period: dateRange({ defaultPeriod: month }) },
+        }),
+      );
+    const noDefault = connectSearch(listSearch({ policy, fields: { period: dateRange() } }));
+
+    it('주소에 기간이 없으면 기본 기간을 그날의 오늘 기준으로 계산하고, 주소에는 쓰지 않는다', () => {
+      const list = withDefault('2026-12-08');
+      const full = list.resolve(list.read({}));
+      expect(full).toMatchObject({ period: 'default', startDate: '2026-11-08', endDate: '2026-12-08' });
+      expect(list.canonical(full)).toEqual({});
+      expect(withDefault('2026-12-09').resolve({})).toMatchObject({ startDate: '2026-11-09', endDate: '2026-12-09' });
+    });
+
+    it('period=all은 전체이고 날짜가 없다. 주소에는 period=all로 돌아간다', () => {
+      const list = withDefault('2026-12-08');
+      const full = list.resolve(list.read({ period: 'all' }));
+      expect(full).toMatchObject({ period: 'all', startDate: undefined, endDate: undefined });
+      expect(list.canonical(full)).toEqual({ period: 'all' });
+    });
+
+    it('직접 고른 범위는 기본 기간과 같아도 날짜를 주소에 두어 다음 날에도 그대로다', () => {
+      const list = withDefault('2026-12-08');
+      const url = { startDate: '2026-11-08', endDate: '2026-12-08' };
+      const full = list.resolve(list.read(url));
+      expect(full.period).toBe('range');
+      expect(list.canonical(full)).toEqual(url);
+      expect(withDefault('2026-12-09').resolve(withDefault('2026-12-09').read(url))).toMatchObject(url);
+    });
+
+    it('전체와 날짜가 함께 오거나 알 수 없는 값이면 기간 묶음을 함께 기본으로 돌린다', () => {
+      const list = withDefault('2026-12-08');
+      expect(list.read({ period: 'all', startDate: '2026-11-08', endDate: '2026-12-08', stray: 1 })).toEqual({});
+      expect(list.read({ period: 'never' })).toEqual({});
+      expect(list.canonical(list.resolve(list.read({ period: 'all', startDate: '2026-11-08', endDate: '2026-12-08' })))).toEqual({});
+    });
+
+    it('기본 기간이 없는 목록은 전체가 기본이라 period=all도 주소를 비운다', () => {
+      const full = noDefault.resolve(noDefault.read({ period: 'all' }));
+      expect(full).toMatchObject({ startDate: undefined, endDate: undefined });
+      expect(noDefault.canonical(full)).toEqual({});
+      expect(noDefault.resolve({})).toMatchObject({ period: 'default', startDate: undefined });
+    });
   });
 
   it('보기 수는 선택지 밖이면 기본값, 인자가 없으면 정책 보기 수', () => {
@@ -122,14 +173,14 @@ describe('listSearch 주소 읽기', () => {
     const two = connectSearch(
       listSearch({
         policy,
-        fields: { booked: dateRange(), visited: dateRange({ keys: { from: 'visitFrom', to: 'visitTo' } }) },
+        fields: { booked: dateRange(), visited: dateRange({ keys: { from: 'visitFrom', to: 'visitTo', all: 'visitPeriod' } }) },
       }),
     );
     expect(two.read({ startDate: '2026-01-02', endDate: '2026-01-01', visitFrom: '2026-01-01', visitTo: '2026-01-02' })).toEqual({
       visitFrom: '2026-01-01',
       visitTo: '2026-01-02',
     });
-    expect(two.meta['visited']).toEqual({ kind: 'dateRange', keys: { type: 'dateType', from: 'visitFrom', to: 'visitTo' }, types: [] });
+    expect(two.meta['visited']).toEqual({ kind: 'dateRange', keys: { type: 'dateType', from: 'visitFrom', to: 'visitTo', all: 'visitPeriod' }, types: [], hasDefaultPeriod: false });
   });
 
   it('배열 표현 codec과 기존 SearchField를 함께 쓸 수 있다', () => {
@@ -186,6 +237,136 @@ describe('useList 제출', () => {
   function wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
   }
+
+  describe('기본 기간', () => {
+    let today = '2026-12-08';
+    const periodSearch = () =>
+      connectSearch(
+        listSearch({
+          policy: { ...policy, dateRange: { ...policy.dateRange, today: () => today } },
+          fields: { period: dateRange({ defaultPeriod: { value: { unit: 'month', amount: -1 } } }), paging: paging() },
+        }),
+      );
+    function open(
+      urlSearch: Record<string, unknown>,
+      { periods, lifetime }: { periods?: readonly (readonly ['startDate', 'endDate'])[]; lifetime?: Lifetime } = {},
+    ) {
+      const navigations: unknown[] = [];
+      const queries: { startDate: unknown; endDate: unknown }[] = [];
+      const definition = periodSearch();
+      let url = urlSearch;
+      const within = lifetime === undefined
+        ? wrapper
+        : ({ children }: { children: ReactNode }) => wrapper({ children: <LifetimeProvider lifetime={lifetime}>{children}</LifetimeProvider> });
+      const hook = renderHook(
+        () =>
+          useList({
+            definition,
+            urlSearch: url,
+            navigate: (next) => navigations.push(next),
+            query: (full) => {
+              queries.push({ startDate: full.startDate, endDate: full.endDate });
+              return { queryKey: ['rows', full], queryFn: async () => ({ rows: [], total: 0 }) };
+            },
+            rowId: (row: { id: string }) => row.id,
+            ...(periods === undefined ? {} : { periods }),
+          }),
+        { wrapper: within },
+      );
+      /** 주소가 바뀐 것처럼 다시 그린다(메뉴·[목록] 등 바깥에서 온 이동). */
+      const go = (next: Record<string, unknown>) => {
+        url = next;
+        hook.rerender();
+      };
+      return { ...hook, navigations, queries, go };
+    }
+
+    describe('자정을 지난 뒤', () => {
+      it('바깥 이동으로 검색 조건이 바뀌면(메뉴로 다시 들어옴) 오늘 기준 기본 기간을 쓴다', () => {
+        today = '2026-12-08';
+        const { result, go } = open({ period: 'all' });
+        today = '2026-12-09';
+        go({});
+        expect(result.current.criteria).toMatchObject({ startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+
+      it('같은 주소의 새 방문(같은 메뉴를 다시 누름)도 오늘 기준이다', () => {
+        today = '2026-12-08';
+        const lifetime = createLifetime();
+        const { result, rerender } = open({}, { lifetime });
+        today = '2026-12-09';
+        act(() => {
+          lifetime.leave();
+          lifetime.arrive();
+        });
+        rerender();
+        expect(result.current.criteria).toMatchObject({ startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+
+      it('검색 제출과 초기화는 오늘 기준 기본 기간으로 조회한다', () => {
+        today = '2026-12-08';
+        const submitted = open({});
+        today = '2026-12-09';
+        act(() => submitted.result.current.submit());
+        expect(submitted.queries.at(-1)).toEqual({ startDate: '2026-11-09', endDate: '2026-12-09' });
+
+        today = '2026-12-08';
+        const reset = open({});
+        today = '2026-12-09';
+        act(() => reset.result.current.reset());
+        expect(reset.queries.at(-1)).toEqual({ startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+    });
+
+    it('초안 기간 이름을 직접 준 화면(periods)도 한쪽 날짜만 넣고 제출하면 기간만 기본 기간으로 돌린다', () => {
+      today = '2026-12-08';
+      const { result, navigations } = open({ period: 'all' }, { periods: [['startDate', 'endDate']] });
+      act(() => result.current.patchDraft({ startDate: '2026-11-20', period: 'range' }));
+      act(() => result.current.submit());
+      expect(navigations.at(-1)).toEqual({});
+    });
+
+    it('기본 기간으로 들어오면 날짜를 계산해 보이고, 같은 화면은 자정을 지나도 처음 날짜를 쓴다', () => {
+      today = '2026-12-08';
+      const { result, rerender } = open({});
+      expect(result.current.criteria).toMatchObject({ startDate: '2026-11-08', endDate: '2026-12-08' });
+      today = '2026-12-09';
+      rerender();
+      expect(result.current.criteria).toMatchObject({ startDate: '2026-11-08', endDate: '2026-12-08' });
+    });
+
+    it('초기화는 기본 기간으로 입력과 주소를 한 번에 되돌린다', () => {
+      today = '2026-12-08';
+      const { result, navigations } = open({ period: 'all' });
+      expect(result.current.criteria).toMatchObject({ startDate: undefined });
+      act(() => result.current.reset());
+      expect(navigations).toEqual([{}]);
+      expect(result.current.draft).toMatchObject({ period: 'default', startDate: '2026-11-08', endDate: '2026-12-08' });
+    });
+
+    it('이미 기본 기간이면 초기화는 주소를 옮기지 않고 같은 조건으로 다시 조회한다', () => {
+      const { result, navigations } = open({});
+      act(() => result.current.reset());
+      expect(navigations).toEqual([]);
+    });
+
+    it('날짜를 고르고 제출하면 날짜가 주소에 남고, 날짜를 비우면 전체로 남는다', () => {
+      const { result, navigations } = open({});
+      act(() => result.current.patchDraft({ startDate: '2026-11-08', endDate: '2026-12-08', period: 'range' }));
+      act(() => result.current.submit());
+      expect(navigations.at(-1)).toEqual({ startDate: '2026-11-08', endDate: '2026-12-08' });
+      act(() => result.current.patchDraft({ startDate: undefined, endDate: undefined, period: 'all' }));
+      act(() => result.current.submit());
+      expect(navigations.at(-1)).toEqual({ period: 'all' });
+    });
+
+    it('한쪽 날짜만 입력해 제출하면 기간만 기본 기간으로 돌린다', () => {
+      const { result, navigations } = open({ period: 'all' });
+      act(() => result.current.patchDraft({ startDate: '2026-11-08', period: 'range' }));
+      act(() => result.current.submit());
+      expect(navigations.at(-1)).toEqual({});
+    });
+  });
 
   it('정책이 include면 [추가]하지 않은 입력을 구분자로 나눠 검색에 포함한다', () => {
     const navigations: unknown[] = [];

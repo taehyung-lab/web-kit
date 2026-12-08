@@ -1,5 +1,23 @@
 # 시험판에서 옮겨 오기
 
+## 12.0.0-rc.11
+
+목록 기간 선택(아래 목록 항목)과 세션 종료 보호가 함께 들어왔다. rc.9·rc.10에는 목록 기간 변경이 없다. 근거는 [ADR 0012](../references/docs/decisions/0012-list-period-choice.md), [ADR 0015](../references/docs/decisions/0015-session-end-guard.md)다.
+
+세션:
+
+- `session.end`·`expireIdle`·`expire`는 끝내기 전에 저장소를 다시 읽는다. 다른 탭이 이미 다른 계정으로 로그인했는데 알림이 오기 전이면 `ended` 대신 `replaced`를 알리고 서버 로그아웃을 보내지 않는다. 세션을 감싸 유휴 종료 전 저장소를 확인하던 프로젝트 코드는 지운다.
+- `createIdleTimer({ onReplaced: 'follow' | 'stop' })`(선택, 기본 `follow`). 교체 때 유휴 연결을 직접 멈추던 코드는 `'stop'`으로 옮긴다.
+- `createIdleTimer`의 `extend`는 `(signal: AbortSignal)`을 받고, `policy.extendTimeoutMs`(선택)가 지나면 그 signal을 취소하고 `{ kind: 'timeout' }` 실패로 끝낸다. 연장 요청에 타이머·취소를 직접 두던 코드는 이 선언으로 옮기고 signal을 http에 넘긴다.
+
+목록 기간이 "선택"(기본 기간·전체·직접 고른 범위)을 주소에 두는 방식으로 바뀌었다. 근거는 [ADR 0012](../references/docs/decisions/0012-list-period-choice.md)다.
+
+- `definePolicy`의 `dateRange.keys`에 필수 `all`(기간 선택의 주소 키, 예 `'period'`)이 생겼다. 선택 `dateRange.today`는 기본 기간의 기준일이고 생략하면 브라우저 시간대의 오늘이다. 한 목록에 기간이 둘이면 각 `dateRange({ keys: { all } })`로 키를 나눈다.
+- `dateRange({ defaultPeriod })`(선택)로 처음 열 때·초기화의 기본 기간을 선언한다. 기본 기간의 기준일은 새 방문·주소의 검색 조건 변경·검색 제출·초기화 때 새로 잡는다(페이지·정렬 이동은 같은 날짜). 생략하면 이전과 같이 전체가 기본이다.
+- 검색 값(`criteria`)에 `all` 키가 늘고(`'default' | 'all' | 'range'`), 시작·끝 날짜는 선택에서 계산한 값이다. 기본 기간이 있는 목록은 주소에 날짜가 없어도 시작·끝이 채워진다.
+- `reset()`이 입력과 주소를 기본 기간까지 포함한 첫 진입 상태로 되돌린다. 초기화 뒤 따로 이동하던 프로젝트 코드와 `onReset` 연결은 지운다. 기본 기간이 없는 목록은 동작이 같다.
+- registry `list`의 `list-ui` 검사 복사본이 갱신됐다. `web-kit-registry record --update`로 설치 기록을 맞춘다.
+
 ## 12.0.0-rc.1
 
 `createHttp`에 필수 입력 `authRejectsBeforeExecution: boolean`이 생겼다. 서버의 401이 업무 실행 전(인증 필터)에서만 나는지 확인해 넘긴다.

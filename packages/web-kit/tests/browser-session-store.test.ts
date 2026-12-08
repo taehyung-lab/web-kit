@@ -3,6 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createBrowserSessionStore } from '../src/session/browser-session-store';
+import { createSession } from '../src/session/session';
 import { checkSessionStoreAdapter } from '../src/session/session-testing';
 const credentials = z.object({ accessToken: z.string(), loginId: z.string() });
 const localStorage = window.localStorage;
@@ -144,5 +145,19 @@ it('외부 변경을 먼저 읽어도 대기 중인 외부 알림은 전달한�
   window.dispatchEvent(new StorageEvent('storage', { key, newValue: value, storageArea: localStorage }));
   expect(listener).toHaveBeenCalledOnce();
   expect(listener.mock.calls[0]?.[0].sessionId).toBe('other');
+  store.dispose();
+});
+
+it("읽을 수 없는 저장소를 비움(unreadable: 'empty')으로 다뤄도 로그인 뒤 로그아웃은 서버 로그아웃을 보낸다", () => {
+  const blocked = () => {
+    throw new DOMException('blocked', 'SecurityError');
+  };
+  const store = createBrowserSessionStore({ key: 'blocked-session', credentials, unreadable: 'empty', storage: blocked as () => Storage });
+  const signOut = vi.fn(async () => undefined);
+  const session = createSession({ store, reissue: vi.fn(), signOut });
+  session.start({ accessToken: 'synthetic-a', loginId: 'test' });
+  session.end();
+  expect(signOut).toHaveBeenCalledWith({ accessToken: 'synthetic-a', loginId: 'test' });
+  session.dispose();
   store.dispose();
 });

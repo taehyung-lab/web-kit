@@ -11,6 +11,11 @@ export interface IdlePolicy {
   readonly pendingAtDeadline: 'wait' | 'expire';
   /** 성공한 연장 응답에 서버 마감이 없을 때 쓸 로컬 유효 시간. 생략하면 마감을 만들지 않는다. */
   readonly extensionFallbackMs?: number;
+  /**
+   * 연장 한 번의 제한 시간(재발급 대기·재전송 포함). 지나면 extend에 준 signal을 취소하고 시간 초과 실패({ kind: 'timeout' })로 끝내며,
+   * 그 뒤 도착한 응답은 마감을 바꾸지 않는다. 생략하면 응답을 기다린다.
+   */
+  readonly extendTimeoutMs?: number;
 }
 /** 프로젝트가 응답 하나에서 해석한 서버 시각(ms). */
 export interface ServerTimeSample {
@@ -134,19 +139,28 @@ function rejectsSession(failure: unknown): boolean {
   return isRequestFailure(failure) && failure.rejectsAuthentication;
 }
 /** 타이머는 스스로 마감이나 연장 계기를 만들지 않는다. */
-export function createIdleTimer<C extends Credentials>({ session, key, policy, extend: requestExtend, initialDeadline, environment = {}, clock: suppliedClock }: {
+export function createIdleTimer<C extends Credentials>({ session, key, policy, extend: requestExtend, initialDeadline, environment = {}, clock: suppliedClock, onReplaced = 'follow' }: {
   readonly session: Session<C>;
   readonly key: string;
   readonly policy: IdlePolicy;
-  readonly extend: () => Promise<ServerTimeSample | null>;
+  /** 서버 연장 요청. signal은 제한 시간(policy.extendTimeoutMs)이 지나면 취소된다. 요청에 넘기면 기다리던 전송·재발급 대기가 멈춘다. */
+  readonly extend: (signal: AbortSignal) => Promise<ServerTimeSample | null>;
   /** Return the first deadline only if this session is still current in the store. */
   readonly initialDeadline?: (sessionId: string) => InitialIdleDeadline | undefined;
   readonly environment?: IdleEnvironment;
   readonly clock?: ServerClock;
+  /**
+   * 다른 탭이 다른 계정으로 바꿨을 때. follow(기본): 새 계정에 바로 이어 연결한다.
+   * stop: 연결을 닫고 앱이 다시 start할 때까지 기다린다. 새 계정이 업무 화면에 들어갈 수 있는지(비밀번호 변경 대상 등)를 앱이 정할 때 쓴다.
+   */
+  readonly onReplaced?: 'follow' | 'stop';
 }): IdleTimer {
   if (!['wait', 'expire'].includes(policy.pendingAtDeadline)) throw new TypeError('pendingAtDeadline is required');
+  if (!['follow', 'stop'].includes(onReplaced)) throw new TypeError("onReplaced must be 'follow' or 'stop'");
   if (policy.extensionFallbackMs !== undefined && (!Number.isFinite(policy.extensionFallbackMs) || policy.extensionFallbackMs <= 0))
     throw new TypeError('extensionFallbackMs must be positive and finite');
+  if (policy.extendTimeoutMs !== undefined && (!Number.isFinite(policy.extendTimeoutMs) || policy.extendTimeoutMs <= 0))
+    throw new TypeError('extendTimeoutMs must be positive and finite');
   const storage = environment.storage ?? (() => window.localStorage);
   const clock = suppliedClock ?? createServerClock({ key: `${key}:clock`, storage });
   const locks = environment.locks !== undefined ? environment.locks : typeof navigator === 'undefined' ? null : (navigator.locks ?? null);
@@ -407,6 +421,10 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
   }
   /** 시작·교체는 저장된 값만 이어받고 마감을 생성하지 않는다. */
   function onSessionChange(change: SessionChange) {
+    if (change.kind === 'replaced' && onReplaced === 'stop') {
+      stop();
+      return;
+    }
     const previous = state.sessionId;
     connectedGeneration = session.generation();
     invalidateRequests();
@@ -447,8 +465,29 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
     evaluate();
     return adopted;
   }
-  /** 동기 예외도 비동기 실패로 돌려 요청 정리 순서를 지킨다. */
-  async function requestServer() { return requestExtend(); }
+  /** 앱 연결만 해제하고 이전 요청을 무효화한다. */
+  function stop() {
+    invalidateRequests(); update({ paused: false }); started = false;
+    unsubscribeSession?.(); unsubscribeSession = undefined; deactivate();
+  }
+  /** 동기 예외도 비동기 실패로 돌려 요청 정리 순서를 지킨다. 제한 시간이 있으면 지날 때 요청을 취소하고 시간 초과로 끝낸다. */
+  async function requestServer(): Promise<ServerTimeSample | null> {
+    const controller = new AbortController();
+    const limitMs = policy.extendTimeoutMs;
+    if (limitMs === undefined) return requestExtend(controller.signal);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new RequestFailure({ kind: 'timeout' }));
+      }, limitMs);
+    });
+    try {
+      return await Promise.race([requestExtend(controller.signal), limit]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   /** 같은 탭의 동시 연장은 한 요청을 공유한다. */
   function extend(): Promise<ExtendResult> {
     if (inFlight) return inFlight;
@@ -497,11 +536,7 @@ export function createIdleTimer<C extends Credentials>({ session, key, policy, e
       }
       activate(); evaluate();
     },
-    /** 앱 연결만 해제하고 이전 요청을 무효화한다. */
-    stop() {
-      invalidateRequests(); update({ paused: false }); started = false;
-      unsubscribeSession?.(); unsubscribeSession = undefined; deactivate();
-    },
+    stop,
     observe: (sample) => { applySample(sample); },
     acceptDeadline: (id, sample) => applySample(sample, id),
     /** 프로젝트가 준 임시 시각만 저장한다. */

@@ -5,3 +5,4 @@ export * from './list-search';
 export * from './interactions';
 
 export * from './filter-layout';
+export type { DefaultPeriod, PeriodMode, TodayClock } from './period-choice';

@@ -525,7 +525,7 @@ it.each([
     policy: definePolicy({
       keys: { page: 'page', pageSize: 'size', sort: 'sort', order: 'order' }, paging: { sizes: [20], defaultSize: 20 }, sortFirst: 'desc',
       keywords: { codec: arrayKeywordCodec, pending: 'exclude' }, choices: { format: 'array' },
-      dateRange: { entry: 'paired', keys: { type: 'dateType', from: 'from', to: 'to' } },
+      dateRange: { entry: 'paired', keys: { type: 'dateType', from: 'from', to: 'to', all: 'period' } },
     }),
     fields: { period: dateRange({ types: ['created', 'updated'], defaultType: 'created' }), paging: paging() },
   }));

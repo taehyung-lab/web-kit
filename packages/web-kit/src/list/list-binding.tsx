@@ -6,6 +6,7 @@ import type { DownloadBlock, DownloadKind, DownloadState } from './list-download
 import { calendarDate, commitFilterSelection, shiftCalendarDate, viewFilterSelection, type Keyword, type PeriodPreset } from '../search/interactions';
 import { normalizeChoiceValue, type ChoiceNode, type ChoiceValue } from '../choice-binding';
 import { sameSearchValue } from '../search/fields';
+import { modeAfterEdit } from '../search/period-choice';
 import { treeLeaves } from '../checkbox-tree';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import type { FieldCheck, ViewKeys } from '../search/fields';
@@ -306,7 +307,16 @@ export type PeriodShortcut =
 
 /** 기간 입력과 단축의 시간대·현재 시각을 한 계산으로 연결한다. */
 export function useListPeriodBinding(model: ListModel, from: string, to: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, now: () => Date = () => new Date()) {
-  const set = (range: { from?: string; to?: string }) => model.patchDraft({ [from]: range.from || undefined, [to]: range.to || undefined });
+  // 날짜를 고르면 직접 범위, 모두 비우면 전체(기본 기간이 없으면 기본)로 선택도 함께 바꾼다.
+  const period = Object.values(model.meta ?? {}).find((entry) => entry.kind === 'dateRange' && entry.keys.from === from && entry.keys.to === to);
+  const set = (range: { from?: string; to?: string }) => {
+    const next = { from: range.from || undefined, to: range.to || undefined };
+    model.patchDraft({
+      [from]: next.from,
+      [to]: next.to,
+      ...(period?.kind === 'dateRange' ? { [period.keys.all]: modeAfterEdit(next, period.hasDefaultPeriod) } : {}),
+    });
+  };
   /** 단축 하나가 지금 만드는 기간. 누른 순간과 선택 표시가 같은 계산을 쓴다. */
   const rangeOf = (preset: PeriodShortcut): { from?: string; to?: string } => {
     const today = calendarDate(now(), timeZone);

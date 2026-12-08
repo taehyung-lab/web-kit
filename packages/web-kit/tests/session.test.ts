@@ -407,3 +407,55 @@ it.each([
   expect(session.current()).toEqual(other);
   session.dispose();
 });
+
+describe('종료는 이 탭이 아는 세션일 때만', () => {
+  // 다른 탭이 저장소를 바꿨는데 그 알림(storage 이벤트)이 아직 이 탭에 오지 않은 순간이다.
+  const other = { sessionId: 'other', credentials: { accessToken: 'external', loginId: 'other' } };
+
+  it.each([
+    ['유휴 만료', (session: ReturnType<typeof createSession<Credentials>>) => session.expireIdle()],
+    ['로그아웃', (session: ReturnType<typeof createSession<Credentials>>) => session.end()],
+    ['서버 종료', (session: ReturnType<typeof createSession<Credentials>>) => session.expire(origin)],
+  ])('%s: 저장소가 다른 계정이면 그 계정을 지우지 않고 교체로 받아들이며 서버 로그아웃을 보내지 않는다', (_name, finish) => {
+    const memory = memoryStore();
+    const signOut = vi.fn(async () => undefined);
+    const session = createSession({ store: memory.store, reissue: vi.fn(), signOut });
+    session.start({ accessToken: 'mine', loginId: 'one' });
+    const changes: SessionChange[] = [];
+    session.subscribe((change) => changes.push(change));
+    memory.store.write(other);
+    finish(session);
+    expect(memory.value).toEqual(other);
+    expect(session.current()).toEqual(other);
+    expect(changes).toEqual([{ kind: 'replaced' }]);
+    expect(signOut).not.toHaveBeenCalled();
+    // 늦게 도착한 알림은 같은 세션이라 다시 알리지 않는다.
+    memory.external(other);
+    expect(changes).toEqual([{ kind: 'replaced' }]);
+  });
+
+  it('저장소가 비어 있으면(다른 탭 로그아웃·읽을 수 없는 저장소) 지킬 계정이 없으므로 이 탭의 종료로 끝내고 서버 로그아웃을 보낸다', () => {
+    const memory = memoryStore();
+    const signOut = vi.fn(async () => undefined);
+    const session = createSession({ store: memory.store, reissue: vi.fn(), signOut });
+    session.start({ accessToken: 'mine', loginId: 'one' });
+    const changes: SessionChange[] = [];
+    session.subscribe((change) => changes.push(change));
+    memory.store.write(null);
+    session.end();
+    expect(changes).toEqual([{ kind: 'ended', by: 'local' }]);
+    expect(signOut).toHaveBeenCalledWith({ accessToken: 'mine', loginId: 'one' });
+  });
+
+  it('저장소가 같은 세션(토큰만 회전)이면 그대로 끝내고 최신 토큰으로 서버 로그아웃을 보낸다', () => {
+    const memory = memoryStore();
+    const signOut = vi.fn(async () => undefined);
+    const session = createSession({ store: memory.store, reissue: vi.fn(), signOut });
+    session.start({ accessToken: 'mine', loginId: 'one' });
+    const sessionId = memory.value!.sessionId;
+    memory.store.write({ sessionId, credentials: { accessToken: 'rotated', loginId: 'one' } });
+    session.expireIdle();
+    expect(memory.value).toBeNull();
+    expect(signOut).toHaveBeenCalledWith({ accessToken: 'rotated', loginId: 'one' });
+  });
+});

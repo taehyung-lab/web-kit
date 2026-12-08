@@ -4,7 +4,8 @@
 // 주소 표현·키 이름·보기 수·미추가 검색어 처리 같은 제품 규칙은 소비자의 정책(definePolicy)으로 받고 키트 기본값으로 두지 않는다.
 import { isCalendarDate } from '../date-range';
 import { normalizeFilterSelection, type Keyword, type SortFirst } from './interactions';
-import type { FieldSchema, SearchField, SearchGroup, ViewKeys } from './fields';
+import type { FieldSchema, PeriodChoiceSpec, SearchField, SearchGroup, ViewKeys } from './fields';
+import { browserToday, PERIOD_ALL, type DefaultPeriod, type PeriodMode, type TodayClock } from './period-choice';
 
 type Issue = { readonly issues: readonly unknown[] };
 const FAIL: Issue = { issues: [{ message: 'invalid search value' }] };
@@ -57,7 +58,10 @@ export interface ListSearchPolicy {
    */
   readonly dateRange: {
     readonly entry: 'paired' | 'allow-open';
-    readonly keys: { readonly type: string; readonly from: string; readonly to: string };
+    /** all는 기간 선택의 주소 키다. `all` 값은 전체 기간, 날짜 키는 직접 고른 범위, 아무것도 없으면 기본 기간이다. */
+    readonly keys: { readonly type: string; readonly from: string; readonly to: string; readonly all: string };
+    /** 기본 기간의 기준일(표시 시간대의 오늘). 생략하면 브라우저 시간대의 오늘이다. */
+    readonly today?: TodayClock;
   };
 }
 
@@ -86,11 +90,13 @@ export interface DateKeys {
   readonly type: string;
   readonly from: string;
   readonly to: string;
+  readonly all: string;
 }
 export interface DateRangeKind<T extends string = string, K extends Partial<DateKeys> = Partial<DateKeys>> {
   readonly kind: 'dateRange';
   readonly types: readonly T[];
   readonly defaultType: T | undefined;
+  readonly defaultPeriod: DefaultPeriod | undefined;
   readonly keys: K;
 }
 export interface PagingKind<S extends number = number> {
@@ -130,13 +136,16 @@ export function choices<const T extends string, const M extends boolean = false>
   return { kind: 'choices', values: options.values, multiple: (options.multiple ?? false) as M };
 }
 
-/** 날짜 기간. types를 주면 기간 기준(등록일·수정일 등) 칸도 만든다. keys는 정책의 기본 주소 키를 바꿀 때만 쓴다. */
+/**
+ * 날짜 기간. types를 주면 기간 기준(등록일·수정일 등) 칸도 만든다. keys는 정책의 기본 주소 키를 바꿀 때만 쓴다.
+ * defaultPeriod는 처음 열 때와 초기화에 쓰는 기간이고, 생략하면 기본이 전체다.
+ */
 export function dateRange<const T extends string = never, const K extends Partial<DateKeys> = {}>(
-  options: { readonly types?: readonly [T, ...T[]]; readonly defaultType?: NoInfer<T>; readonly keys?: K } = {},
+  options: { readonly types?: readonly [T, ...T[]]; readonly defaultType?: NoInfer<T>; readonly defaultPeriod?: DefaultPeriod; readonly keys?: K } = {},
 ): DateRangeKind<T, K> {
   if (options.types !== undefined && (options.defaultType === undefined || !options.types.includes(options.defaultType)))
     throw new Error('dateRange: defaultType must be one of types');
-  return { kind: 'dateRange', types: options.types ?? [], defaultType: options.defaultType, keys: (options.keys ?? {}) as K };
+  return { kind: 'dateRange', types: options.types ?? [], defaultType: options.defaultType, defaultPeriod: options.defaultPeriod, keys: (options.keys ?? {}) as K };
 }
 
 /** 페이지·보기 수. 인자가 없으면 정책의 보기 수를 쓴다. */
@@ -162,7 +171,7 @@ export type SearchMetaEntry =
   | { readonly kind: 'serverChoices'; readonly multiple: boolean }
   | { readonly kind: 'keywords'; readonly maxTotal?: number; readonly targets: readonly string[]; readonly split?: string; readonly pending: 'include' | 'exclude' }
   | { readonly kind: 'choices'; readonly key: string; readonly values: readonly string[]; readonly multiple: boolean }
-  | { readonly kind: 'dateRange'; readonly keys: DateKeys; readonly types: readonly string[] }
+  | { readonly kind: 'dateRange'; readonly keys: DateKeys; readonly types: readonly string[]; readonly hasDefaultPeriod: boolean }
   | { readonly kind: 'paging'; readonly keys: { readonly page: string; readonly size: string }; readonly sizes: readonly number[] }
   | { readonly kind: 'sort'; readonly keys: { readonly sort: string; readonly order: string }; readonly values: readonly string[] };
 export type SearchMeta = Readonly<Record<string, SearchMetaEntry>>;
@@ -173,7 +182,7 @@ export type ListSearchMeta<F, P extends ListSearchPolicy> = {
     F[N] extends KeywordsKind<infer T> ? Extract<SearchMetaEntry, { kind: 'keywords' }> & { readonly targets: readonly T[] }
     : F[N] extends ServerChoicesKind ? Extract<SearchMetaEntry, { kind: 'serverChoices' }>
     : F[N] extends ChoicesKind<infer T, infer M> ? { readonly kind: 'choices'; readonly key: N; readonly values: readonly T[]; readonly multiple: M }
-    : F[N] extends DateRangeKind<infer T, infer K> ? { readonly kind: 'dateRange'; readonly keys: KeysOf<K, P>; readonly types: readonly T[] }
+    : F[N] extends DateRangeKind<infer T, infer K> ? { readonly kind: 'dateRange'; readonly keys: KeysOf<K, P>; readonly types: readonly T[]; readonly hasDefaultPeriod: boolean }
     : F[N] extends PagingKind<infer S> ? { readonly kind: 'paging'; readonly keys: { readonly page: P['keys']['page']; readonly size: P['keys']['pageSize'] }; readonly sizes: readonly ([S] extends [never] ? P['paging']['sizes'][number] : S)[] }
     : F[N] extends SortKind<infer S> ? { readonly kind: 'sort'; readonly keys: { readonly sort: P['keys']['sort']; readonly order: P['keys']['order'] }; readonly values: readonly S[] }
     : never;
@@ -184,7 +193,7 @@ export type ListSearchMeta<F, P extends ListSearchPolicy> = {
 type KeysOf<K extends Partial<DateKeys>, P extends ListSearchPolicy> = {
   readonly [N in keyof DateKeys]: K[N] extends string ? K[N] : P['dateRange']['keys'][N];
 };
-type DateFields<T extends string, D extends DateKeys> = { readonly [_ in D['from'] | D['to']]: OptionalField<string> } & ([
+type DateFields<T extends string, D extends DateKeys> = { readonly [_ in D['from'] | D['to']]: OptionalField<string> } & { readonly [_ in D['all']]: RequiredField<PeriodMode> } & ([
   T,
 ] extends [never]
   ? unknown
@@ -222,6 +231,7 @@ export interface ListSearch<F extends Record<string, SearchField<any>>, M extend
   readonly fields: F;
   readonly groups: readonly SearchGroup<keyof F & string>[];
   readonly periods: readonly (readonly [keyof F & string, keyof F & string])[];
+  readonly periodChoices: readonly PeriodChoiceSpec[];
   readonly view: Partial<Record<keyof ViewKeys, keyof F & string>>;
   readonly sortFirst: SortFirst;
   readonly meta: M;
@@ -251,6 +261,7 @@ export function listSearch<const P extends ListSearchPolicy, const F extends Rec
   const fields: Record<string, SearchField<any>> = {};
   const groups: SearchGroup[] = [];
   const periods: (readonly [string, string])[] = [];
+  const periodChoices: PeriodChoiceSpec[] = [];
   const meta: Record<string, SearchMetaEntry> = {};
   let view: Partial<Record<keyof ViewKeys, string>> = {};
   const put = (key: string, field: SearchField<any>) => {
@@ -320,18 +331,23 @@ export function listSearch<const P extends ListSearchPolicy, const F extends Rec
           put(keys.type, { schema: schema((raw) => (typeof raw === 'string' && types.includes(raw) ? { value: raw } : FAIL)), default: entry.defaultType });
         put(keys.from, date);
         put(keys.to, date);
+        // 주소는 전체(all)만 받는다. default·range는 기본 기간과 날짜에서 정해지므로 주소 값으로 받지 않는다.
+        put(keys.all, { schema: schema((raw) => (raw === PERIOD_ALL ? { value: 'all' as PeriodMode } : FAIL)), default: 'default' as PeriodMode });
         const paired = policy.dateRange.entry === 'paired';
         groups.push({
-          fields: [keys.from, keys.to],
+          fields: [keys.from, keys.to, keys.all],
           valid: (pair) => {
             const start = pair[keys.from];
             const end = pair[keys.to];
+            // 전체와 날짜가 함께 오면 어느 쪽 뜻인지 알 수 없어 기간 묶음을 함께 기본으로 돌린다.
+            if (pair[keys.all] !== undefined) return start === undefined && end === undefined;
             if (start === undefined || end === undefined) return !paired || start === end;
             return String(start) <= String(end);
           },
         });
         periods.push([keys.from, keys.to]);
-        meta[name] = { kind: 'dateRange', keys, types };
+        periodChoices.push({ from: keys.from, to: keys.to, mode: keys.all, defaultPeriod: entry.defaultPeriod, today: policy.dateRange.today ?? browserToday() });
+        meta[name] = { kind: 'dateRange', keys, types, hasDefaultPeriod: entry.defaultPeriod !== undefined };
         break;
       }
       case 'paging': {
@@ -356,5 +372,5 @@ export function listSearch<const P extends ListSearchPolicy, const F extends Rec
       }
     }
   }
-  return { fields, groups, periods, view, sortFirst: policy.sortFirst, meta } as unknown as ListSearch<AsFields<ListSearchFields<F, P>>, ListSearchMeta<F, P>>;
+  return { fields, groups, periods, periodChoices, view, sortFirst: policy.sortFirst, meta } as unknown as ListSearch<AsFields<ListSearchFields<F, P>>, ListSearchMeta<F, P>>;
 }

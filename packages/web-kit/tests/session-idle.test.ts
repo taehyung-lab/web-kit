@@ -66,11 +66,16 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function setup({ locks = null as LockManager | null, signOut = vi.fn(async () => undefined) } = {}) {
+function setup({
+  locks = null as LockManager | null,
+  signOut = vi.fn(async () => undefined),
+  onReplaced = undefined as 'follow' | 'stop' | undefined,
+  extendTimeoutMs = undefined as number | undefined,
+} = {}) {
   const store = memoryStore();
   const session = createSession<Creds>({ store, reissue: vi.fn(), signOut });
-  const requestExtend = vi.fn<() => Promise<ServerTimeSample | null>>();
-  const idle = createIdleTimer({ session, key: KEY, policy, extend: requestExtend, environment: { locks } });
+  const requestExtend = vi.fn<(signal: AbortSignal) => Promise<ServerTimeSample | null>>();
+  const idle = createIdleTimer({ session, key: KEY, policy: { ...policy, extendTimeoutMs }, extend: requestExtend, environment: { locks }, onReplaced });
   // 예시 프로젝트가 로그인 임시 마감과 활동 부품을 명시적으로 연결한다.
   session.subscribe((change) => {
     if (change.kind === 'started') idle.setProvisionalDeadline(session.current()!.sessionId, Date.now() + policy.durationMs);
@@ -701,5 +706,89 @@ describe('멈춤과 재개(마감을 적용하지 않는 화면)', () => {
     expect(otherSession.current()).toBeNull();
     expect(pausedTab.session.current()).toBeNull();
     expect(pausedTab.idle.state().phase).toBe('inactive');
+  });
+});
+
+describe('다른 탭의 계정 교체', () => {
+  const other = { sessionId: 'other', credentials: { accessToken: 'external' } };
+
+  it('다른 탭이 다른 계정으로 로그인한 직후 알림 전에 이 탭의 마감이 지나도 새 계정을 끝내지 않는다', async () => {
+    const { store, session, idle, signOut } = setup();
+    idle.start();
+    session.start({ accessToken: 'mine' });
+    store.write(other);
+    await vi.advanceTimersByTimeAsync(policy.durationMs + 1_000);
+    expect(store.value()).toEqual(other);
+    expect(session.current()).toEqual(other);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('기본(follow)은 교체된 계정에 이어 연결한다', async () => {
+    const { store, session, idle } = setup();
+    idle.start();
+    session.start({ accessToken: 'mine' });
+    store.write(other);
+    session.expireIdle();
+    expect(idle.state().sessionId).toBe('other');
+    expect(idle.state().phase).not.toBe('inactive');
+  });
+
+  it("onReplaced: 'stop'은 교체되면 연결을 닫고, 앱이 다시 start할 때 새 계정에 연결한다", async () => {
+    const { store, session, idle } = setup({ onReplaced: 'stop' });
+    idle.start();
+    session.start({ accessToken: 'mine' });
+    store.write(other);
+    session.expireIdle();
+    expect(idle.state().phase).toBe('inactive');
+    // 닫힌 동안 교체 전 세션의 마감 판정·연장이 새 계정에 닿지 않는다.
+    await vi.advanceTimersByTimeAsync(policy.durationMs * 2);
+    expect(session.current()).toEqual(other);
+    idle.start();
+    expect(idle.state().sessionId).toBe('other');
+  });
+});
+
+describe('연장 제한 시간(extendTimeoutMs)', () => {
+  it('연장 요청이 제한 시간 안에 끝나지 않으면 시간 초과 실패로 끝내고 요청을 취소하며, 늦은 성공은 마감을 바꾸지 않는다', async () => {
+    const { session, idle, requestExtend } = setup({ extendTimeoutMs: 10_000 });
+    idle.start();
+    session.start({ accessToken: 't' });
+    const deadline = idle.state().deadline;
+    const late = deferred<ServerTimeSample | null>();
+    requestExtend.mockReturnValueOnce(late.promise);
+    const pending = idle.extend();
+    expect(idle.state().extending).toBe(true);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(idle.state().extending).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    const result = await pending;
+    expect(result).toMatchObject({ kind: 'failed', failure: { kind: 'timeout' } });
+    // 연장은 데이터 쓰기가 아니라 반영 여부 미확정(resultUnknown) 안내 대상이 아니다.
+    expect(result.kind === 'failed' && (result.failure as RequestFailure).resultUnknown).toBe(false);
+    expect(requestExtend.mock.calls[0]![0].aborted).toBe(true);
+    expect(idle.state().extending).toBe(false);
+    late.resolve(grantIn(10 * policy.durationMs));
+    await flush();
+    expect(idle.state().deadline).toBe(deadline);
+  });
+
+  it('제한 시간 안의 성공은 그대로 채택하고, 선언하지 않으면 기다린다', async () => {
+    const limited = setup({ extendTimeoutMs: 10_000 });
+    limited.idle.start();
+    limited.session.start({ accessToken: 't' });
+    limited.requestExtend.mockResolvedValueOnce(grantIn(10 * policy.durationMs));
+    expect((await limited.idle.extend()).kind).toBe('adopted-active');
+    limited.idle.stop();
+
+    const open = setup();
+    open.idle.start();
+    open.session.start({ accessToken: 't' });
+    const slow = deferred<ServerTimeSample | null>();
+    open.requestExtend.mockReturnValueOnce(slow.promise);
+    const pending = open.idle.extend();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(open.idle.state().extending).toBe(true);
+    slow.resolve(grantIn(10 * policy.durationMs));
+    expect((await pending).kind).toBe('adopted-active');
   });
 });

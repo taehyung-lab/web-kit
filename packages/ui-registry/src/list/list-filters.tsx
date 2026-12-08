@@ -365,7 +365,9 @@ function Period({
           aria-label={startLabel ?? `${label} ${copy.periodStart}`}
           aria-invalid={issue !== undefined || undefined}
           value={(draft[from] as string | undefined) ?? ''}
-          onChange={(event) => model.patchDraft({ [from]: event.target.value || undefined })}
+          onChange={(event) =>
+            set({ from: event.target.value, to: draft[to] as string | undefined })
+          }
         />
         <span aria-hidden="true">~</span>
         <Input
@@ -374,7 +376,9 @@ function Period({
           aria-label={endLabel ?? `${label} ${copy.periodEnd}`}
           aria-invalid={issue !== undefined || undefined}
           value={(draft[to] as string | undefined) ?? ''}
-          onChange={(event) => model.patchDraft({ [to]: event.target.value || undefined })}
+          onChange={(event) =>
+            set({ from: draft[from] as string | undefined, to: event.target.value })
+          }
         />
       </div>
       {presets.length > 0 && (
