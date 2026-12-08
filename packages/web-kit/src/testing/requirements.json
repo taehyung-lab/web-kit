@@ -180,7 +180,8 @@
       "G112",
       "G113",
       "G114",
-      "G115"
+      "G115",
+      "G116"
     ],
     "connections": [
       "form-complex.test.tsx",

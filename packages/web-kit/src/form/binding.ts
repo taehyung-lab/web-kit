@@ -1,7 +1,7 @@
 // 파일 책임: 폼 이탈 보호·제출·입력 적용·대화창 범위의 공통 순서를 연결한다.
 import type { ChoiceNode } from '../choice-binding';
 import { flushSync } from 'react-dom';
-import { getBy, setBy } from '@tanstack/react-form';
+import { evaluate, getBy, setBy } from '@tanstack/react-form';
 import { useBlocker, useRouter, type NavigateOptions } from '@tanstack/react-router';
 import { createContext, createElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { requestFormChange, writeFormValues } from './references';
@@ -108,9 +108,10 @@ export function useFormFieldBinding(editor: FieldEditor | AnyEditor, name: strin
   return { id: editor.fieldId(name), required, visible,
     change: (value: unknown, handleChange: (value: any) => void, onApplied?: () => void) => {
       const values = editor.form.state.values;
-      // 선언한 하위 칸은 상위 값이 실제로 바뀔 때만 같은 변경 후보에서 비운다(참조 정리도 이 후보로 판정한다).
-      const dependents = Object.is(getBy(values, name), value) ? [] : (editor.clearOnChange?.(name) ?? []);
-      const candidate = dependents.reduce((next, field) => setBy(next, field, emptyLike(getBy(next, field))), setBy(values, name, value));
+      const proposed = setBy(values, name, value);
+      // 선언한 하위 칸은 상위 값의 내용이 실제로 바뀔 때만 같은 변경 후보에서 비운다(참조 정리도 이 후보로 판정한다).
+      const dependents = evaluate(getBy(values, name), value) ? [] : (editor.clearOnChange?.(name, proposed) ?? []);
+      const candidate = dependents.reduce((next, field) => setBy(next, field, emptyLike(getBy(next, field))), proposed);
       void requestFormChange(editor.form, candidate, (accepted) => {
         flushSync(() => {
           writeFormValues(editor.form, accepted);
@@ -121,9 +122,10 @@ export function useFormFieldBinding(editor: FieldEditor | AnyEditor, name: strin
     },
   };
 }
-/** 비운 칸의 값: 배열은 [], 글자는 '', 그 밖은 undefined. */
+/** 비운 칸의 값: 배열은 [], 글자는 '', 체크는 false, 그 밖은 undefined. */
 function emptyLike(value: unknown): unknown {
   if (Array.isArray(value)) return [];
+  if (typeof value === 'boolean') return false;
   return typeof value === 'string' ? '' : undefined;
 }
 /** 문자열 입력에 기존 값과 상한을 반영한 변경 연결을 제공한다. */
@@ -217,7 +219,7 @@ export function FormBindingProvider({ editor, submitOrigin, children }: { editor
     isRequired: (name) => latest.current.isRequired(name),
     isVisible: (name) => latest.current.isVisible(name),
     registerChoice: (name, nodes) => latest.current.registerChoice(name, nodes),
-    clearOnChange: (name) => latest.current.clearOnChange?.(name) ?? [],
+    clearOnChange: (name, values) => latest.current.clearOnChange?.(name, values) ?? [],
   }), [editor.form, editor.choiceRevisionStore, fieldStateKey]);
   return createElement(FormBindingContext.Provider, { value: { editor, submitOrigin } },
     createElement(FieldEditorContext.Provider, { value: fields }, children));
