@@ -12,7 +12,7 @@ import {
   type FormFileValue,
 } from '@boosterlab/web-kit/form';
 import { treeLeaves } from '@boosterlab/web-kit';
-import { useStore } from '@tanstack/react-form';
+import { useSelector } from '@tanstack/react-form';
 import { Choice as ChoiceInput, type ChoiceNode, type ChoiceProps } from '../choice';
 import {
   useEffect,
@@ -174,7 +174,7 @@ function FocusAfterRetry({
  */
 function useMissingChoiceCount(name: string, nodes: readonly ChoiceNode[] | undefined): number {
   const { editor } = useFormFieldContext();
-  const value = useStore(editor.form.store, () => editor.form.getFieldValue(name as never));
+  const value = useSelector(editor.form.store, () => editor.form.getFieldValue(name as never));
   if (nodes === undefined) return 0;
   const known = new Set(treeLeaves(nodes));
   const values = Array.isArray(value)
@@ -397,7 +397,7 @@ export function Select({
   const { editor, copy } = useFormFieldContext();
   const retry = useOptionsRetryFocus(onRetry);
   // 문자열 값만 선택지에 맞춰 정리한다(값 타입이 다른 칸은 손대지 않는다).
-  const stringValue = useStore(
+  const stringValue = useSelector(
     editor.form.store,
     () => typeof editor.form.getFieldValue(field.name as never) === 'string'
   );
