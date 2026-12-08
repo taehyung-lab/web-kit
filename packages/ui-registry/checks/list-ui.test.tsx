@@ -572,6 +572,7 @@ describe('listSearch 선언을 이름으로 읽는 칸', () => {
       <List model={model}>
         {body}
         <output data-testid="searched">{JSON.stringify(url.search ?? null)}</output>
+        <output data-testid="url">{JSON.stringify(url)}</output>
       </List>
     );
   }
@@ -615,6 +616,25 @@ describe('listSearch 선언을 이름으로 읽는 칸', () => {
     fireEvent.click(screen.getByRole('button', { name: /add|추가/i }));
     expect(await screen.findByText('K-name: a')).toBeDefined();
     expect(screen.getByText('K-name: b')).toBeDefined();
+  });
+
+  it('keeps typed period dates as a direct range when searching', async () => {
+    mount(
+      <List.Filter>
+        <List.Period
+          name="period"
+          label="Period"
+          valueLabels={{ created: 'T-created', updated: 'T-updated' }}
+        />
+        <List.FilterActions />
+      </List.Filter>
+    );
+    fireEvent.change(await screen.findByLabelText('Period 시작'), {
+      target: { value: '2026-01-01' },
+    });
+    fireEvent.change(screen.getByLabelText('Period 종료'), { target: { value: '2026-01-31' } });
+    fireEvent.click(screen.getByRole('button', { name: /검색|search/i }));
+    await waitFor(() => expect(screen.getByTestId('url').textContent).toContain('2026-01-31'));
   });
 
   it.each([
