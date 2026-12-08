@@ -25,7 +25,7 @@ import {
   sort,
   type KeywordCodec,
 } from '../src/search/list-search';
-import { useList } from '../src/list/use-list';
+import { useList, type DraftIssue } from '../src/list/use-list';
 import { createLifetime, LifetimeProvider, type Lifetime } from '../src/lifetime';
 
 /** 시험용 문자열 표현: `field:value|field:value`. */
@@ -249,7 +249,7 @@ describe('useList 제출', () => {
       );
     function open(
       urlSearch: Record<string, unknown>,
-      { periods, lifetime }: { periods?: readonly (readonly ['startDate', 'endDate'])[]; lifetime?: Lifetime } = {},
+      { periods, lifetime, validateDraft }: { periods?: readonly (readonly ['startDate', 'endDate'])[]; lifetime?: Lifetime; validateDraft?: () => readonly DraftIssue[] } = {},
     ) {
       const navigations: unknown[] = [];
       const queries: { startDate: unknown; endDate: unknown }[] = [];
@@ -270,6 +270,7 @@ describe('useList 제출', () => {
             },
             rowId: (row: { id: string }) => row.id,
             ...(periods === undefined ? {} : { periods }),
+            ...(validateDraft === undefined ? {} : { validateDraft }),
           }),
         { wrapper: within },
       );
@@ -315,6 +316,59 @@ describe('useList 제출', () => {
         today = '2026-12-09';
         act(() => reset.result.current.reset());
         expect(reset.queries.at(-1)).toEqual({ startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+
+      it('열어 둔 화면에서 자정 뒤 [검색]하면 입력칸의 기간도 요청과 같은 오늘 기준 날짜로 바뀐다', () => {
+        today = '2026-12-08';
+        const { result, queries } = open({});
+        expect(result.current.draft).toMatchObject({ startDate: '2026-11-08', endDate: '2026-12-08' });
+        today = '2026-12-09';
+        act(() => result.current.submit());
+        expect(queries.at(-1)).toEqual({ startDate: '2026-11-09', endDate: '2026-12-09' });
+        expect(result.current.draft).toMatchObject({ period: 'default', startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+
+      it('같은 주소의 새 방문도 입력칸의 기간이 오늘 기준이다', () => {
+        today = '2026-12-08';
+        const lifetime = createLifetime();
+        const { result, rerender } = open({}, { lifetime });
+        today = '2026-12-09';
+        act(() => {
+          lifetime.leave();
+          lifetime.arrive();
+        });
+        rerender();
+        expect(result.current.draft).toMatchObject({ startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+
+      it('자정 뒤 [검색]으로 주소가 바뀌는 중에도 입력칸은 고른 기본 기간(오늘 기준)을 보인다', () => {
+        today = '2026-12-08';
+        const { result, navigations } = open({ period: 'all' });
+        today = '2026-12-09';
+        act(() => result.current.patchDraft({ period: 'default' }));
+        act(() => result.current.submit());
+        // 주소 이동은 비동기라 아직 옛 주소(period=all)로 다시 그린다.
+        expect(navigations.at(-1)).toEqual({});
+        expect(result.current.draft).toMatchObject({ period: 'default', startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+
+      it('입력 오류로 멈춘 자정 뒤 [검색]은 고친 입력을 지우지 않는다', () => {
+        today = '2026-12-08';
+        const { result } = open({ period: 'all' }, { validateDraft: () => [{ field: 'startDate', code: 'custom', message: '확인' } as DraftIssue] });
+        act(() => result.current.patchDraft({ period: 'range', startDate: '2026-10-01', endDate: '2026-10-31' }));
+        today = '2026-12-09';
+        act(() => result.current.submit());
+        expect(result.current.issues).toHaveLength(1);
+        expect(result.current.draft).toMatchObject({ period: 'range', startDate: '2026-10-01', endDate: '2026-10-31' });
+      });
+
+      it('직접 고른 기간은 자정 뒤 [검색]에도 그 날짜를 그대로 둔다', () => {
+        today = '2026-12-08';
+        const { result, queries } = open({ startDate: '2026-10-01', endDate: '2026-10-31' });
+        today = '2026-12-09';
+        act(() => result.current.submit());
+        expect(queries.at(-1)).toEqual({ startDate: '2026-10-01', endDate: '2026-10-31' });
+        expect(result.current.draft).toMatchObject({ startDate: '2026-10-01', endDate: '2026-10-31' });
       });
     });
 

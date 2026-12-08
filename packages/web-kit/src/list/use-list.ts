@@ -299,11 +299,14 @@ export function useList<
 
   // ── 초안과 확정 ──
   const submittedInputs = useRef<{ key: string; inputs: PendingKeywords } | undefined>(undefined);
-  const fresh = () => ({ key: filterKey, draft: codec.from(full), issues: [] as readonly DraftIssue[], inputs: submittedInputs.current?.key === filterKey ? submittedInputs.current.inputs : {} as PendingKeywords });
+  // 초안은 주소의 검색 조건과 기간 기준일이 같을 때만 이어 쓴다. 기준일이 바뀌면(새 방문·제출·초기화) 기본 기간의
+  // 입력칸 날짜도 조회와 같은 오늘 기준으로 다시 계산한다. 직접 고른 기간은 주소에 날짜가 있어 그대로다.
+  const draftKeyOf = () => JSON.stringify([filterKey, asOf.current?.day]);
+  const fresh = () => ({ key: draftKeyOf(), draft: codec.from(full), issues: [] as readonly DraftIssue[], inputs: submittedInputs.current?.key === filterKey ? submittedInputs.current.inputs : {} as PendingKeywords });
   const [draftState, setDraftState] = useState(fresh);
   const [resetVersion, setResetVersion] = useState(0);
   const [submitVersion, setSubmitVersion] = useState(0);
-  const draftCurrent = draftState.key === filterKey ? draftState : fresh();
+  const draftCurrent = draftState.key === draftKeyOf() ? draftState : fresh();
   if (draftCurrent !== draftState) {
     submittedInputs.current = undefined;
     setDraftState(draftCurrent);
@@ -386,7 +389,6 @@ export function useList<
 
   /** 추가된 키워드와 기간을 정리·검증한 뒤 첫 페이지로 확정한다. 보기 상태(size·sort·order)는 지금 값 그대로다. */
   function submit() {
-    asOf.current = { key: entryKey, day: periodToday?.() };
     setSubmitVersion((version) => version + 1);
     const merged = withPendingKeywords(draftLatest.current);
     const draft = withValidPeriods(merged.draft);
@@ -394,7 +396,11 @@ export function useList<
     const issues = [...requiredIssues(criteria), ...keywordLimitIssues(definition.meta ?? {}, criteria), ...(latest.current.validateDraft?.(draft) ?? [])];
     setDraft({ ...merged, draft, issues });
     if (issues.length > 0) return;
+    // 입력 오류로 멈춘 제출은 초안을 지키도록 기준일은 통과한 뒤에 새로 잡는다.
+    asOf.current = { key: entryKey, day: periodToday?.() };
     const next = definition.resolve({ ...criteria, ...firstPage(), searched: true } as never, { today: asOf.current?.day });
+    // 새 기준일로 다시 계산된 값(기본 기간의 날짜)만 초안에 옮기고 입력 그대로의 값은 둔다. 비동기 주소 이동 전 렌더도 이 초안을 쓴다.
+    setDraft({ key: draftKeyOf(), draft: applyCodecDelta(draft, codec.from(criteria as FullSearch<F>), codec.from(next)) as D, issues, inputs: merged.inputs });
     // 비동기 Router 이동이 현재 URL로 한 번 더 렌더해도 입력을 지우지 않는다.
     const nextFilterKey = JSON.stringify(filterOf(definition.canonical(next)));
     submittedInputs.current = nextFilterKey === filterKey ? undefined : { key: nextFilterKey, inputs: merged.inputs };
@@ -636,7 +642,7 @@ export function useList<
       setResetVersion((version) => version + 1);
       asOf.current = { key: entryKey, day: periodToday?.() };
       const initial = initialSearch();
-      setDraft({ key: filterKey, draft: codec.from(initial), issues: [], inputs: {} });
+      setDraft({ key: draftKeyOf(), draft: codec.from(initial), issues: [], inputs: {} });
       commit(initial);
     },
     keywordInput,
