@@ -1,7 +1,7 @@
 // 파일 책임: 목록 URL 검색 선언 하나에서 필드별 복구·기본값·정규 URL·route 연결(validateSearch·진입 주소 교정)을 만든다.
 import type { FetchQueryOptions } from '@tanstack/react-query';
 import { redirect } from '@tanstack/react-router';
-import type { CheckboxTreeNode } from '../checkbox-tree';
+import { treeLeaves, type CheckboxTreeNode } from '../checkbox-tree';
 import type { SortFirst } from './interactions';
 import { periodUrl, settlePeriod, type DefaultPeriod, type PeriodMode, type TodayClock } from './period-choice';
 import type { ListSearch, SearchMeta } from './list-search';
@@ -276,23 +276,40 @@ export interface ConnectedSearch<F extends AnyFields, M extends SearchMeta = Sea
   readonly route: (options?: { readonly guard?: () => void }) => SearchRoute;
 }
 
+type ServerChoiceKeys<M> = { [K in keyof M]: M[K] extends { kind: 'serverChoices' } ? K : never }[keyof M];
+/**
+ * connectSearch에 주는 선택지 확인. tree(칸에 보일 선택지)만 주면 허용 값은 그 트리의 끝 항목(treeLeaves)이다.
+ * allowed는 표시하지 않는 값까지 허용하거나 표시 없이 확인만 할 때 준다. 둘 다 주면 allowed가 허용 값이다.
+ */
+export type SearchCheck<TData = any> = Omit<FieldCheck<TData>, 'allowed' | 'tree'> &
+  (
+    | { readonly allowed: (data: TData) => readonly unknown[]; readonly tree?: (data: TData) => readonly CheckboxTreeNode[] }
+    | { readonly allowed?: undefined; readonly tree: (data: TData) => readonly CheckboxTreeNode[] }
+  );
+type Checks<F> = { readonly [K in keyof F]?: SearchCheck };
+
+/** 허용 값이 빠진 확인을 tree의 끝 항목으로 채운다. */
+function fieldCheck(key: string, check: SearchCheck): FieldCheck {
+  if (check.allowed !== undefined) return check as FieldCheck;
+  const tree = check.tree as ((data: unknown) => readonly CheckboxTreeNode[]) | undefined;
+  if (tree === undefined) throw new Error(`connectSearch: check "${key}" needs tree or allowed`);
+  return { ...check, tree, allowed: (data) => treeLeaves(tree(data)) };
+}
 /**
  * listSearch 선언을 주소(Router)에 연결한다. 엔진은 defineSearch와 같다. checks는 서버 선택지 확인으로,
  * 선택지 query가 실행 층(api)에 있으므로 순수 선언 밖에서 붙인다.
  */
-type ServerChoiceKeys<M> = { [K in keyof M]: M[K] extends { kind: 'serverChoices' } ? K : never }[keyof M];
-type Checks<F> = { readonly [K in keyof F]?: FieldCheck };
 export function connectSearch<F extends AnyFields, M extends SearchMeta>(
   search: ListSearch<F, M>,
   ...args: [ServerChoiceKeys<NoInfer<M>>] extends [never]
     ? [options?: { readonly checks?: Checks<F> }]
-    : [options: { readonly checks: Checks<F> & Record<ServerChoiceKeys<NoInfer<M>>, FieldCheck> }]
+    : [options: { readonly checks: Checks<F> & Record<ServerChoiceKeys<NoInfer<M>>, SearchCheck> }]
 ): ConnectedSearch<F, M> {
   const options = args[0] ?? {};
   const fields = { ...search.fields } as Record<string, SearchField<any>>;
   for (const [key, check] of Object.entries(options.checks ?? {})) {
     if (!(key in fields)) throw new Error(`connectSearch: unknown check field "${key}"`);
-    if (check !== undefined) fields[key] = { ...fields[key]!, check: check as FieldCheck };
+    if (check !== undefined) fields[key] = { ...fields[key]!, check: fieldCheck(key, check as SearchCheck) };
   }
   const definition = defineSearch({ ...search, fields: fields as F });
   return {
