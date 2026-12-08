@@ -181,7 +181,21 @@
       "G113",
       "G114",
       "G115",
-      "G116"
+      "G116",
+      "form-array-enter-add",
+      "form-array-add-limit",
+      "form-array-add-button",
+      "form-array-check-add",
+      "form-array-enter-targets",
+      "form-array-enter-nested",
+      "form-array-enter-portal",
+      "form-array-enter-submit",
+      "form-array-focus-scope",
+      "form-label-hidden",
+      "form-field-notice",
+      "form-select-prune",
+      "form-options-empty",
+      "form-text-accept-edit"
     ],
     "connections": [
       "form-complex.test.tsx",

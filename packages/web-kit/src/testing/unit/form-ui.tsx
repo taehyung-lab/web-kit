@@ -36,6 +36,8 @@ const schema = z
 type Values = z.input<typeof schema>;
 const values: Values = { name: 'A', contact: '', needed: false, kind: 'x' };
 const F = Form.of<Values>();
+/** 화면 낭독기가 읽는 영역(aria-live)의 글자. 선택 요약의 배치와 무관하게 읽히는 내용을 본다. */
+const announcedSelection = () => Array.from(document.querySelectorAll('[aria-live]')).map((node) => node.textContent ?? '').join(' ');
 
 /** 편집 화면과 완료 화면 두 경로를 실제 Router에 연결한다. */
 // 검사 전용 memory router의 /done은 소비처 Register 타입과 별개다.
@@ -600,7 +602,9 @@ it(title('form-choice-search', '서버 검색 결과 밖의 기존 선택은 표
     return <C editor={editor}><C.Choice name="ids" label="분류" multiple appearance="search" nodes={[{ value: 'a', label: 'Alpha' }]} search={async () => [{ value: 'b', label: 'Beta' }]} debounceMs={0} /><C.Submit /></C>;
   }
   await mount(() => <Editor />);
-  expect(screen.getByText('Alpha, x')).toBeTruthy();
+  // 화면 낭독기가 읽는 선택 요약에 결과 밖 값도 들어 있다. 요약을 어디에 어떤 모양(칸 옆 글자·칸 안 꼬리표)으로 보일지는 묻지 않는다.
+  expect(announcedSelection()).toMatch(/Alpha/);
+  expect(announcedSelection()).toMatch(/\bx\b/);
   fireEvent.click(screen.getByText('저장'));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   expect(save.mock.lastCall?.[0]).toEqual({ ids: ['a', 'x'] });
@@ -672,7 +676,7 @@ it(title('G111', '앱 기본 문구만 공급한 영어 앱의 폼은 문구 pro
     saveFailed: 'Could not save.', completionFailed: 'Saved, but the next step failed.', retry: 'Retry', loading: 'Loading', optionsFailed: 'Could not load options.',
     choose: 'Choose', submit: 'Save', cancel: 'Back', confirmTitle: 'Save this?', confirm: 'Save now', savedTitle: 'Saved.', savedConfirm: 'Done',
     saving: 'Saving', removeFile: 'Remove file', count: (current, max) => `${current} of ${max}`, sectionErrors: (count) => `${count} errors`,
-    referenceTitle: (count) => `Used in ${count} places. Clean up?`, referenceConfirm: 'Clean up',
+    referenceTitle: (count) => `Used in ${count} places. Clean up?`, referenceConfirm: 'Clean up', noOptions: 'No options.',
   };
   // 프로젝트의 번역 참조('i18n:' 표식)를 그 앱 언어로 해소한다. 무엇으로 번역할지는 프로젝트가 정한다.
   const references = createFormMessages('i18n:');
@@ -757,4 +761,135 @@ it(title('G112', '앱 기본 문구 공급이 없으면 폼은 조용히 한국�
   }
 });
 
+
+it(title('form-label-hidden', 'labelHidden 칸은 라벨을 화면에서 숨기지만 접근 이름·설명·안내·오류 연결은 그대로다'), async () => {
+  const schema = z.object({ code: z.string().min(1, '코드 필요'), kind: z.string() });
+  const H = Form.of<z.input<typeof schema>>();
+  function Editor() {
+    const editor = useSaveForm({ schema, source: { id: 'label-hidden', values: { code: '', kind: '' } }, save: async () => undefined });
+    return (
+      <H editor={editor}>
+        <H.Text name="code" label="코드" labelHidden description="영문 대문자" notice="이전 코드는 비웠습니다" />
+        <H.Select name="kind" label="종류" labelHidden options={[{ value: 'a', label: 'A' }]} />
+        <H.Submit />
+      </H>
+    );
+  }
+  await mount(() => <Editor />);
+  const input = screen.getByRole('textbox', { name: '코드' });
+  const select = screen.getByRole('combobox', { name: '종류' });
+  for (const control of [input, select]) expect(document.getElementById(`${control.id}-label`)?.className.split(/\s+/)).toContain('sr-only');
+  fireEvent.click(screen.getByText('저장'));
+  const error = await screen.findByText('코드 필요');
+  const describedBy = (input.getAttribute('aria-describedby') ?? '').split(' ');
+  expect(describedBy).toEqual([screen.getByText('영문 대문자').id, screen.getByText('이전 코드는 비웠습니다').id, error.id]);
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+});
+
+it(title('form-field-notice', '칸 아래 안내(notice)는 설명 뒤·오류 앞에 보이고 입력의 aria-describedby에 설명·안내·오류 순서로 들어간다'), async () => {
+  const schema = z.object({ code: z.string().min(1, '코드 필요') });
+  const N = Form.of<z.input<typeof schema>>();
+  function Editor() {
+    const editor = useSaveForm({ schema, source: { id: 'notice', values: { code: '' } }, save: async () => undefined });
+    return (
+      <N editor={editor}>
+        <N.Text name="code" label="코드" description="영문 대문자" notice="이전 코드는 비웠습니다" />
+        <N.Submit />
+      </N>
+    );
+  }
+  await mount(() => <Editor />);
+  const input = screen.getByRole('textbox', { name: '코드' });
+  const description = screen.getByText('영문 대문자');
+  const notice = screen.getByText('이전 코드는 비웠습니다');
+  expect(input.getAttribute('aria-describedby')?.split(' ')).toEqual([description.id, notice.id]);
+  fireEvent.click(screen.getByText('저장'));
+  const error = await screen.findByText('코드 필요');
+  expect(input.getAttribute('aria-describedby')?.split(' ')).toEqual([description.id, notice.id, error.id]);
+  expect(description.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(notice.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it(title('form-select-prune', 'Form.Select는 준비된 선택지에 없는 값을 빈 칸으로 보이고 제출에서 빼며, 앱 문구(choiceCleared)가 있으면 Form.Choice와 같이 칸 아래에 알린다. 받는 중·실패 동안은 값을 보존한다'), async () => {
+  const schema = z.object({ kind: z.string(), ids: z.array(z.string()) });
+  const S = Form.of<z.input<typeof schema>>();
+  const save = vi.fn(async (_value: z.output<typeof schema>) => undefined);
+  let state!: (status: 'loading' | 'ready' | { failure: unknown }) => void;
+  function Editor() {
+    const [status, setStatus] = useState<'loading' | 'ready' | { failure: unknown }>('loading');
+    state = setStatus;
+    const editor = useSaveForm({ schema, source: { id: 'select-prune', values: { kind: 'x', ids: ['a', 'x'] } }, save });
+    return (
+      <S editor={editor} messages={{ choiceCleared: (count) => `없는 값 ${count}건을 비웠습니다` }}>
+        <S.Select name="kind" label="종류" status={status} options={status === 'ready' ? [{ value: 'a', label: 'A' }] : []} />
+        <S.Choice name="ids" label="분류" multiple status={status} nodes={status === 'ready' ? [{ value: 'a', label: 'Alpha' }] : []} />
+        <S.Submit />
+      </S>
+    );
+  }
+  await mount(() => <Editor />);
+  await act(async () => fireEvent.click(screen.getByText('저장')));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.lastCall?.[0]).toEqual({ kind: 'x', ids: ['a', 'x'] });
+  act(() => state({ failure: new Error('options') }));
+  await act(async () => fireEvent.click(screen.getByText('저장')));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.lastCall?.[0]).toEqual({ kind: 'x', ids: ['a', 'x'] });
+  expect(screen.queryByText(/비웠습니다/)).toBeNull();
+  act(() => state('ready'));
+  const select = screen.getByRole('combobox', { name: '종류' });
+  expect(select.textContent).toContain('선택');
+  const notices = screen.getAllByText('없는 값 1건을 비웠습니다');
+  expect(notices).toHaveLength(2);
+  expect(select.getAttribute('aria-describedby')?.split(' ')).toContain(notices[0]!.id);
+  await act(async () => fireEvent.click(screen.getByText('저장')));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+  // 글자 칸(Form.Select)은 빈 글자로 정리해 값 타입을 지킨다(단일 Form.Choice는 undefined).
+  expect(save.mock.lastCall?.[0]).toEqual({ kind: '', ids: ['a'] });
+});
+
+it(title('form-options-empty', '준비된 선택지가 빈 배열이면 열린 목록과 목록 자리에 앱 기본 빈 안내(messages.noOptions)를 보이고, 칸이 준 emptyMessage가 앞선다'), async () => {
+  const schema = z.object({ kind: z.string(), ids: z.array(z.string()), tags: z.array(z.string()) });
+  const E = Form.of<z.input<typeof schema>>();
+  function Editor() {
+    const editor = useSaveForm({ schema, source: { id: 'empty-options', values: { kind: '', ids: [], tags: [] } }, save: async () => undefined });
+    return (
+      <E editor={editor}>
+        <E.Select name="kind" label="종류" options={[]} />
+        <E.Choice name="ids" label="분류" multiple appearance="vertical" nodes={[]} />
+        <E.Choice name="tags" label="태그" multiple appearance="dropdown" nodes={[]} emptyMessage="등급을 먼저 만드세요" />
+      </E>
+    );
+  }
+  await mount(() => <Editor />);
+  const empty = copy.defaultFormMessages.noOptions;
+  expect(screen.getAllByText(empty)).toHaveLength(1);
+  await act(async () => fireEvent.click(screen.getByRole('combobox', { name: '종류' })));
+  await waitFor(() => expect(screen.getAllByText(empty)).toHaveLength(2));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: '태그' })));
+  expect(await screen.findByText('등급을 먼저 만드세요')).toBeTruthy();
+});
+
+it(title('form-text-accept-edit', 'Form.Text의 acceptEdit가 거절한 편집은 폼 값에 반영하지 않고 칸도 이전 값을 보인다'), async () => {
+  const schema = z.object({ count: z.string() });
+  const A = Form.of<z.input<typeof schema>>();
+  let current!: ReturnType<typeof useSaveForm<z.input<typeof schema>, z.output<typeof schema>>>;
+  function Editor() {
+    current = useSaveForm({ schema, source: { id: 'accept-edit', values: { count: '' } }, save: async () => undefined });
+    return (
+      <A editor={current}>
+        <A.Text name="count" label="수량" acceptEdit={(next) => /^\d*$/.test(next)} />
+      </A>
+    );
+  }
+  await mount(() => <Editor />);
+  const input = screen.getByRole('textbox', { name: '수량' }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '12' } });
+  expect(current.form.state.values.count).toBe('12');
+  fireEvent.change(input, { target: { value: '12a' } });
+  expect(current.form.state.values.count).toBe('12');
+  expect(input.value).toBe('12');
+  fireEvent.change(input, { target: { value: '' } });
+  expect(current.form.state.values.count).toBe('');
+});
 }

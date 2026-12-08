@@ -218,7 +218,7 @@ export function FormBindingProvider({ editor, submitOrigin, children }: { editor
     fieldId: (name) => latest.current.fieldId(name),
     isRequired: (name) => latest.current.isRequired(name),
     isVisible: (name) => latest.current.isVisible(name),
-    registerChoice: (name, nodes) => latest.current.registerChoice(name, nodes),
+    registerChoice: (name, nodes, empty) => latest.current.registerChoice(name, nodes, empty),
     clearOnChange: (name, values) => latest.current.clearOnChange?.(name, values) ?? [],
   }), [editor.form, editor.choiceRevisionStore, fieldStateKey]);
   return createElement(FormBindingContext.Provider, { value: { editor, submitOrigin } },
@@ -289,8 +289,11 @@ export function FormDialogScopeProvider({ binding, children }: {
   return createElement(ScopeContext.Provider, { value: binding.scope }, children);
 }
 
-/** 준비된 전체 선택지만 폼의 값 투영에 등록한다. 미준비·서버 검색은 원본을 보존한다. */
-export function useFormChoiceBinding(editor: Pick<FieldEditor, 'form' | 'registerChoice'>, name: string, nodes: readonly ChoiceNode[] | undefined) {
+/**
+ * 준비된 전체 선택지만 폼의 값 투영에 등록한다. 미준비·서버 검색은 원본을 보존한다.
+ * empty를 주면 목록 밖 글자 값을 그 빈 값으로 정리한다(Form.Select는 ''로 글자 칸의 값 타입을 지킨다). 없으면 단일 값은 undefined다.
+ */
+export function useFormChoiceBinding(editor: Pick<FieldEditor, 'form' | 'registerChoice'>, name: string, nodes: readonly ChoiceNode[] | undefined, empty?: string) {
   const signature = JSON.stringify(nodes);
-  useLayoutEffect(() => nodes === undefined ? undefined : editor.registerChoice(name, nodes), [editor.form, name, signature]);
+  useLayoutEffect(() => nodes === undefined ? undefined : editor.registerChoice(name, nodes, empty), [editor.form, name, signature, empty]);
 }

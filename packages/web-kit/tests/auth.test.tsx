@@ -505,6 +505,30 @@ it('재전송 완료도 무효화 뒤의 비동기 효과를 적용하지 않는
   expect(apply).not.toHaveBeenCalled();
 });
 
+it('완료 재시도는 코드 확인이 돌려준 같은 결과 객체(Object.is)를 다시 받는다', async () => {
+  const clock = createServerClock({ key: 'retry-completion-identity-clock' });
+  const returned = { token: 'token' };
+  const verify = vi.fn(async () => returned);
+  let attempts = 0;
+  const onVerified = vi.fn(async (_result: typeof returned) => {
+    attempts += 1;
+    if (attempts === 1) throw new Error('profile');
+  });
+  const { result } = renderHook(() =>
+    useAuthChallenge({ scope: 1, clock, codeLength: 6, codeExpiresAt: 101000, verify, onVerified })
+  );
+  await act(async () => {
+    await result.current.submit('123456');
+  });
+  await act(async () => {
+    await result.current.submit('');
+  });
+  expect(verify).toHaveBeenCalledTimes(1);
+  expect(onVerified).toHaveBeenCalledTimes(2);
+  expect(onVerified.mock.calls[0]![0]).toBe(returned);
+  expect(Object.is(onVerified.mock.calls[1]![0], onVerified.mock.calls[0]![0])).toBe(true);
+});
+
 it('완료가 실패하면 다음 제출은 코드를 다시 보내지 않고 완료만 다시 실행한다', async () => {
   const clock = createServerClock({ key: 'retry-completion-clock' });
   const verify = vi.fn(async () => 'token');

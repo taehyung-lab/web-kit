@@ -36,6 +36,8 @@ export type SelectBoxProps = TriggerProps & {
   readonly disabled?: boolean;
   readonly open?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
+  /** options가 빈 배열일 때 열린 목록에 보이는 안내. 없으면 빈 목록이다. Form.Select는 앱 기본 문구(messages.noOptions)를 넘긴다. */
+  readonly emptyMessage?: string;
 };
 
 /** 단일 문자열 선택의 기본 조립. 검증·전체 선택·서버 선택지 수명은 상위 Form/List가 맡는다. */
@@ -48,6 +50,7 @@ export function SelectBox({
   disabled,
   open,
   onOpenChange,
+  emptyMessage,
   ...trigger
 }: SelectBoxProps) {
   return (
@@ -64,6 +67,11 @@ export function SelectBox({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
+        {options.length === 0 && emptyMessage !== undefined ? (
+          <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
+            {emptyMessage}
+          </p>
+        ) : null}
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}

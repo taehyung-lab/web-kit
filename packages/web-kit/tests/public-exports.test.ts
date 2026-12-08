@@ -51,6 +51,7 @@ const expected = {
     "removeRow",
     "requestFormChange",
     "sectionErrorCount",
+    "useFormArrayAddIssue",
     "useFormBinding",
     "useFormCancel",
     "useFormChoiceBinding",
