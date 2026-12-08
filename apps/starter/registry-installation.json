@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "12.0.0-rc.8",
-  "sourceRef": "v12.0.0-rc.8",
-  "sourceCommit": "00dbf63cd67060110a5a8661d80a5b3f2c3dd937",
+  "version": "12.0.0-rc.9",
+  "sourceRef": "v12.0.0-rc.9",
+  "sourceCommit": "ba25d7dcb4fdeda4b1be7378da0f51ba5cba3619",
   "sourceWorkingTree": "clean",
   "shadcn": "4.19.1",
   "method": "shadcn@4.19.1 add; installation recorded after review",
@@ -197,7 +197,7 @@
     },
     {
       "name": "form",
-      "artifactHash": "ab6a6d4bbaef932166b649923c549b4672e2cf034dad841168eb2cf2f5fd51bb",
+      "artifactHash": "984f88eb48fd0383b0e48ff9dad61a1c4b6d24aa59ba88f6dba76818a89c58c5",
       "files": [
         {
           "source": "packages/ui-registry/src/form/form.tsx",
@@ -280,8 +280,8 @@
           "source": "packages/ui-registry/src/form/form-fields.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/form/form-fields.tsx",
           "installed": "src/shared/ui/web-kit/form/form-fields.tsx",
-          "sourceHash": "36e595d9dccfd900935c0ad858e2cb502f2d1ee2372547b0267ebf316fba9971",
-          "installedHash": "d0b18be143a69c43be665c04d78f3f063e22ad103076c24cc054454aa378ba53"
+          "sourceHash": "16822dde42eca8ad4842ff0e75370f468d4bb1b394151c2ff1e0959b39a6d55f",
+          "installedHash": "44b32eb5521d82830a17e571a5381edc18db1c8c4b9b07784ed8a95e89247ce3"
         },
         {
           "source": "packages/ui-registry/src/form/form-sections.tsx",
