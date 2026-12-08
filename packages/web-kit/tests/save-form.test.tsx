@@ -886,6 +886,29 @@ it('완료 폐기는 진행 중 편집을 보존하며 대상 전환 뒤 늦은 
   expect(editor.stage.kind).toBe('idle');
 });
 
+it('S20b 완료 처리(onSaved) 재시도는 저장 함수가 돌려준 같은 결과 객체(Object.is)를 다시 받는다', async () => {
+  const returned = { id: 'new-7' };
+  const save = vi.fn(async () => returned);
+  let fail = true;
+  const onSaved = vi.fn((_result: typeof returned) => {
+    if (fail) throw new Error('navigation failed');
+  });
+  let editor!: ReturnType<typeof useSaveForm<Values, Output, typeof returned>>;
+  function CompletionScreen() {
+    editor = useSaveForm({ schema, source: original, save, onSaved });
+    return <button onClick={() => void editor.submit()}>save</button>;
+  }
+  render(<CompletionScreen />);
+  await submit();
+  await flush();
+  fail = false;
+  await act(async () => editor.complete());
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(onSaved).toHaveBeenCalledTimes(2);
+  expect(onSaved.mock.calls[0]![0]).toBe(returned);
+  expect(Object.is(onSaved.mock.calls[1]![0], onSaved.mock.calls[0]![0])).toBe(true);
+});
+
 it('S21 acknowledge면 저장 뒤 saved에서 멈추고, complete()를 두 번 불러도 onSaved는 한 번이다', async () => {
   const onSaved = vi.fn(() => new Promise<void>(() => undefined));
   let editor!: SaveFormEditor<Values>;

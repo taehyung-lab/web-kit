@@ -30,6 +30,7 @@ export interface SecondarySave<TInput, TOutput, TResult> {
   readonly save: (values: TOutput, submitted: TInput, step: SaveStep) => Promise<TResult>;
   readonly confirm?: boolean;
   readonly acknowledge?: boolean;
+  /** 두 번째 저장의 완료 처리. 기본 onSaved와 같이 재시도도 같은 결과 객체(Object.is)를 받는다. */
   readonly onSaved?: (result: TResult, step: CompletionStep) => unknown;
 }
 
@@ -89,7 +90,7 @@ export interface SaveFormOptions<
   /**
    * 이 폼의 저장이 끝난 뒤 저장 함수의 결과로 한 번 실행한다(이동·알림). 늦은 결과에는 실행하지 않는다.
    * 끝날 때까지(Promise면 settle까지) 단계는 `saved`라 다시 저장할 수 없다. 실패하면 `completionFailure`가 되고
-   * `complete()`가 이것만 다시 실행한다(저장 요청은 다시 나가지 않는다).
+   * `complete()`가 이것만 다시 실행한다(저장 요청은 다시 나가지 않는다). 다시 실행해도 저장 함수가 돌려준 같은 결과 객체(Object.is)를 받는다.
    * 콜백 내부에서 추가 await 뒤 효과를 실행할 때는 두 번째 인자의 step.isCurrent()를 확인한다.
    * 업무상 이전 결과를 폐기하고 새 제출해도 안전하면 필요한 정리를 마친 뒤 `DiscardSaveAttempt`를 반환한다.
    */

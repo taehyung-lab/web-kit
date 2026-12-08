@@ -31,7 +31,10 @@ export function useConfirmationState<T, F, R = unknown>({
   /** 대상이 바뀌면 이전 확인과 늦은 완료 처리를 무효화한다. */
   readonly identity?: unknown;
   readonly run: (values: T) => R | Promise<R>;
-  /** 요청 성공 뒤 처리. 실패하면 이 단계만 다시 실행하며 요청은 재전송하지 않는다. */
+  /**
+   * 요청 성공 뒤 처리. 실패하면 이 단계만 다시 실행하며 요청은 재전송하지 않는다.
+   * 다시 실행할 때도 run이 돌려준 같은 결과 객체(Object.is, 복사본이 아니다)를 받는다. 완료 중 이미 한 일(안내 등)을 그 객체에 표시해 재시도에서 건너뛸 수 있다.
+   */
   readonly onSuccess?: (
     result: R,
     step: { readonly isCurrent: () => boolean },

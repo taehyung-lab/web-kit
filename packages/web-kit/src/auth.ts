@@ -135,7 +135,8 @@ export interface AuthChallengeOptions<Result, Resent> extends AuthDeadlines {
   readonly verify: (code: string) => Promise<Result>;
   /**
    * 추가 await 뒤의 효과는 step.isCurrent()로 현재 시도인지 확인한다. 이 콜백이 실패하면 확인 성공 결과를 보관하고,
-   * 다음 제출은 코드를 다시 보내지 않고 이 콜백만 다시 실행한다(서버가 쓴 코드를 거절하는 것을 피한다).
+   * 다음 제출은 코드를 다시 보내지 않고 이 콜백만 다시 실행한다(서버가 쓴 코드를 거절하는 것을 피한다). 다시 실행할 때도 verify가 돌려준
+   * 같은 결과 객체(Object.is)를 받는다.
    * 다시 시도할 수 없는 결과면 필요한 정리·이동을 마치고 정상 반환한다.
    */
   readonly onVerified: (result: Result, step: CompletionStep) => void | Promise<void>;
