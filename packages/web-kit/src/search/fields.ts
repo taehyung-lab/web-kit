@@ -3,6 +3,7 @@ import type { FetchQueryOptions } from '@tanstack/react-query';
 import { redirect } from '@tanstack/react-router';
 import type { CheckboxTreeNode } from '../checkbox-tree';
 import type { SortFirst } from './interactions';
+import { periodUrl, settlePeriod, type DefaultPeriod, type PeriodMode, type TodayClock } from './period-choice';
 import type { ListSearch, SearchMeta } from './list-search';
 
 type StandardResult<T> =
@@ -74,6 +75,20 @@ export interface ViewKeys {
   readonly order: string;
 }
 
+/** 기간 선택(period-choice.ts)이 읽고 쓰는 필드와 선언. */
+export interface PeriodChoiceSpec {
+  readonly from: string;
+  readonly to: string;
+  readonly mode: string;
+  readonly defaultPeriod?: DefaultPeriod;
+  readonly today: TodayClock;
+}
+
+/** resolve에 넘기는 목록 진입 시점. 같은 화면이 한 날짜로 조회·표시하도록 호출자가 고정한 오늘을 준다. */
+export interface ResolveContext {
+  readonly today?: string;
+}
+
 export interface SearchDefinition<F extends AnyFields> {
   readonly fields: F;
   readonly view: ViewKeys;
@@ -82,6 +97,8 @@ export interface SearchDefinition<F extends AnyFields> {
   readonly groups: readonly SearchGroup[];
   /** 검색 제출 때 정리할 기간 쌍(검색 필드 키). URL의 묶음 복구는 groups가 별도로 맡는다. */
   readonly periods?: readonly (readonly [string, string])[];
+  /** 기간 선택(기본 기간·전체·직접 범위)을 쓰는 칸. 날짜는 선택에서 계산해 채운다. */
+  readonly periodChoices: readonly PeriodChoiceSpec[];
   readonly gated: boolean;
   readonly defaults: FullSearch<F>;
   /**
@@ -96,12 +113,16 @@ export interface SearchDefinition<F extends AnyFields> {
   readonly beforeLoad: (args: { readonly location: { readonly pathname: string; readonly search: unknown } }) => void;
   /** URL 값 → 필드 값. 필드별로 읽고 틀린 필드(와 그 묶음)는 버린다. useList가 쓴다. */
   readonly read: (url: UrlSearch) => SparseSearch<F>;
-  /** 빠진 필드를 기본값으로 채운다. */
-  readonly resolve: (sparse: SparseSearch<F>) => FullSearch<F>;
+  /** 빠진 필드를 기본값으로 채우고, 기간은 선택에서 날짜를 계산한다. 오늘은 context가 없으면 지금이다. */
+  readonly resolve: (sparse: SparseSearch<F>, context?: ResolveContext) => FullSearch<F>;
   /** 전체 값 → URL 값. 기본값과 같은 필드를 생략하고 encode를 적용한다. 검색 전이면 빈 URL이다. */
   readonly canonical: (full: FullSearch<F>) => UrlSearch;
   /** listSearch로 선언했을 때 칸 이름별 종류 정보. 화면 부품이 주소 키·선택지를 여기서 읽는다. */
   readonly meta?: SearchMeta;
+}
+
+function periodMode(value: unknown): PeriodMode | undefined {
+  return value === 'default' || value === 'all' || value === 'range' ? value : undefined;
 }
 
 /** JSON으로 오가는 값의 깊은 비교. */
@@ -133,6 +154,7 @@ export function defineSearch<const F extends AnyFields>(spec: {
   readonly groups?: readonly SearchGroup<keyof F & string>[];
   /** 검색 제출 때 한쪽만·없는 날짜·역순이면 두 필드를 기본값으로 돌린다. URL 읽기는 바꾸지 않는다. */
   readonly periods?: readonly (readonly [keyof F & string, keyof F & string])[];
+  readonly periodChoices?: readonly PeriodChoiceSpec[];
   readonly gated?: boolean;
   /** 페이지·크기·정렬 필드 이름. 생략하면 page·size·sort·order. */
   readonly view?: Partial<Record<keyof ViewKeys, keyof F & string>>;
@@ -142,6 +164,7 @@ export function defineSearch<const F extends AnyFields>(spec: {
   const keys = Object.keys(spec.fields);
   const groups = spec.groups ?? [];
   const gated = spec.gated === true;
+  const periodChoices = spec.periodChoices ?? [];
   const defaults = {
     ...Object.fromEntries(keys.map((key) => [key, spec.fields[key]!.default])),
     searched: !gated,
@@ -165,12 +188,23 @@ export function defineSearch<const F extends AnyFields>(spec: {
     return read as SparseSearch<F>;
   }
 
-  function resolve(sparse: SparseSearch<F>): FullSearch<F> {
+  function resolve(sparse: SparseSearch<F>, context?: ResolveContext): FullSearch<F> {
     const values = sparse as Record<string, unknown>;
-    return {
+    const resolved: Record<string, unknown> = {
       ...Object.fromEntries(keys.map((key) => [key, values[key] ?? spec.fields[key]!.default])),
       searched: !gated || values['searched'] === true,
-    } as FullSearch<F>;
+    };
+    for (const period of periodChoices) {
+      const settled = settlePeriod(
+        { mode: periodMode(values[period.mode]), from: values[period.from] as string | undefined, to: values[period.to] as string | undefined },
+        period.defaultPeriod,
+        context?.today ?? period.today(),
+      );
+      resolved[period.mode] = settled.mode;
+      resolved[period.from] = settled.from;
+      resolved[period.to] = settled.to;
+    }
+    return resolved as FullSearch<F>;
   }
 
   /** 정규 URL 표현. 다시 넣어도 같다. */
@@ -182,7 +216,18 @@ export function defineSearch<const F extends AnyFields>(spec: {
     if (gated && !full.searched) return {};
     const values = full as Record<string, unknown>;
     const result: Record<string, unknown> = {};
+    const periodKeys = new Set(periodChoices.flatMap((period) => [period.from, period.to, period.mode]));
+    for (const period of periodChoices) {
+      const url = periodUrl(
+        { mode: periodMode(values[period.mode]), from: values[period.from] as string | undefined, to: values[period.to] as string | undefined },
+        period.defaultPeriod !== undefined,
+      );
+      if (url.mode !== undefined) result[period.mode] = url.mode;
+      if (url.from !== undefined) result[period.from] = url.from;
+      if (url.to !== undefined) result[period.to] = url.to;
+    }
     for (const key of keys) {
+      if (periodKeys.has(key)) continue;
       const value = values[key];
       const field = spec.fields[key]!;
       if (value === undefined || sameSearchValue(value, field.default)) continue;
@@ -198,6 +243,7 @@ export function defineSearch<const F extends AnyFields>(spec: {
     sortFirst: spec.sortFirst ?? 'current',
     groups,
     periods: spec.periods,
+    periodChoices,
     gated,
     defaults,
     validateSearch,

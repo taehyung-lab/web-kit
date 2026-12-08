@@ -3,7 +3,7 @@ import { List } from '../../ui-registry/src/list';
 import { arrayKeywordCodec, definePolicy, listSearch, keywords, choices, dateRange, paging, sort } from '../src/search';
 import { z } from 'zod';
 const declaration = listSearch({
-  policy: definePolicy({ keys: { page: 'page', pageSize: 'size', sort: 'sort', order: 'order' }, paging: { sizes: [20], defaultSize: 20 }, sortFirst: 'desc', keywords: { codec: arrayKeywordCodec, pending: 'include' }, choices: { format: 'array' }, dateRange: { entry: 'paired', keys: { type: 'type', from: 'from', to: 'to' } } }),
+  policy: definePolicy({ keys: { page: 'page', pageSize: 'size', sort: 'sort', order: 'order' }, paging: { sizes: [20], defaultSize: 20 }, sortFirst: 'desc', keywords: { codec: arrayKeywordCodec, pending: 'include' }, choices: { format: 'array' }, dateRange: { entry: 'paired', keys: { type: 'type', from: 'from', to: 'to', all: 'period' } } }),
   fields: { words: keywords({ targets: ['name', 'code'] }), states: choices({ values: ['on', 'off'], multiple: true }), one: choices({ values: ['on', 'off'] }), dates: dateRange({ types: ['created', 'updated'], defaultType: 'created' }), paging: paging(), sorting: sort({ values: ['name', 'created'], default: 'name' }) },
 });
 const L = List.of<typeof declaration>();
@@ -39,7 +39,7 @@ const L = List.of<typeof declaration>();
 <L.FilterDetails names={['paging']}>Details</L.FilterDetails>;
 // 직접 선언한 칸(종류 선언이 아닌 칸)은 이름이 곧 주소 키라 그 이름으로 쓴다.
 const custom = listSearch({
-  policy: definePolicy({ keys: { page: 'page', pageSize: 'size', sort: 'sort', order: 'order' }, paging: { sizes: [20], defaultSize: 20 }, sortFirst: 'desc', keywords: { codec: arrayKeywordCodec, pending: 'include' }, choices: { format: 'array' }, dateRange: { entry: 'paired', keys: { type: 'type', from: 'from', to: 'to' } } }),
+  policy: definePolicy({ keys: { page: 'page', pageSize: 'size', sort: 'sort', order: 'order' }, paging: { sizes: [20], defaultSize: 20 }, sortFirst: 'desc', keywords: { codec: arrayKeywordCodec, pending: 'include' }, choices: { format: 'array' }, dateRange: { entry: 'paired', keys: { type: 'type', from: 'from', to: 'to', all: 'period' } } }),
   fields: { groupIds: { schema: z.array(z.string()), default: [] as readonly string[] }, paging: paging(), sorting: sort({ values: ['name'], default: 'name' }) },
 });
 const C = List.of<typeof custom>();

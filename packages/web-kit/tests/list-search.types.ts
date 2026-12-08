@@ -9,7 +9,7 @@ const policy = definePolicy({
   sortFirst: 'desc',
   keywords: { codec: arrayKeywordCodec, pending: 'include' },
   choices: { format: 'comma' },
-  dateRange: { entry: 'paired', keys: { type: 'dateType', from: 'startDate', to: 'endDate' } },
+  dateRange: { entry: 'paired', keys: { type: 'dateType', from: 'startDate', to: 'endDate', all: 'period' } },
 });
 const declaration = listSearch({
   policy,

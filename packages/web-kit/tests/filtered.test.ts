@@ -11,7 +11,7 @@ const policy = definePolicy({
   sortFirst: 'desc',
   keywords: { codec: arrayKeywordCodec, pending: 'exclude' },
   choices: { format: 'array' },
-  dateRange: { entry: 'allow-open', keys: { type: 'dateType', from: 'from', to: 'to' } },
+  dateRange: { entry: 'allow-open', keys: { type: 'dateType', from: 'from', to: 'to', all: 'period' } },
 });
 const groupField = { schema: z.array(z.string()), default: [] as readonly string[] };
 const definition = connectSearch(

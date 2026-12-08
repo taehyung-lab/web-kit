@@ -538,7 +538,10 @@ describe('listSearch 선언을 이름으로 읽는 칸', () => {
     sortFirst: 'desc',
     keywords: { codec: arrayKeywordCodec, split: ',', pending: 'include' },
     choices: { format: 'array' },
-    dateRange: { entry: 'paired', keys: { type: 'dateType', from: 'startDate', to: 'endDate' } },
+    dateRange: {
+      entry: 'paired',
+      keys: { type: 'dateType', from: 'startDate', to: 'endDate', all: 'period' },
+    },
   });
   const declared = connectSearch(
     listSearch({

@@ -17,7 +17,7 @@ function hasValue(value: unknown): boolean {
 
 /** 칸 종류 하나가 차지하는 주소 키. 기간은 시작·끝·기준, 페이지·정렬은 보기 키, 그 밖은 칸 이름이다. */
 function keysOfEntry(name: string, entry: SearchMetaEntry): readonly string[] {
-  if (entry.kind === 'dateRange') return [entry.keys.from, entry.keys.to, entry.keys.type];
+  if (entry.kind === 'dateRange') return [entry.keys.from, entry.keys.to, entry.keys.type, entry.keys.all];
   if (entry.kind === 'paging') return [entry.keys.page, entry.keys.size];
   if (entry.kind === 'sort') return [entry.keys.sort, entry.keys.order];
   return [name];
@@ -62,7 +62,7 @@ export function filterFieldKeys(source: FilterSource, name: string): readonly st
   const entry = source.meta?.[name];
   if (entry !== undefined) {
     if (entry.kind === 'paging' || entry.kind === 'sort') throw new Error(`list: "${name}" is a paging/sort field, not a filter field`);
-    return entry.kind === 'dateRange' && entry.types.length === 0 ? [entry.keys.from, entry.keys.to] : keysOfEntry(name, entry);
+    return entry.kind === 'dateRange' && entry.types.length === 0 ? [entry.keys.from, entry.keys.to, entry.keys.all] : keysOfEntry(name, entry);
   }
   if (!(name in source.defaults) || claimedKeys(source).has(name)) throw new Error(`list: "${name}" is not a filter field name of this list`);
   return [name];

@@ -1,5 +1,15 @@
 # 시험판에서 옮겨 오기
 
+## 12.0.0-rc.9
+
+목록 기간이 "선택"(기본 기간·전체·직접 고른 범위)을 주소에 두는 방식으로 바뀌었다. 근거는 [ADR 0012](../references/docs/decisions/0012-list-period-choice.md)다.
+
+- `definePolicy`의 `dateRange.keys`에 필수 `all`(기간 선택의 주소 키, 예 `'period'`)이 생겼다. 선택 `dateRange.today`는 기본 기간의 기준일이고 생략하면 브라우저 시간대의 오늘이다. 한 목록에 기간이 둘이면 각 `dateRange({ keys: { all } })`로 키를 나눈다.
+- `dateRange({ defaultPeriod })`(선택)로 처음 열 때·초기화의 기본 기간을 선언한다. 생략하면 이전과 같이 전체가 기본이다.
+- 검색 값(`criteria`)에 `all` 키가 늘고(`'default' | 'all' | 'range'`), 시작·끝 날짜는 선택에서 계산한 값이다. 기본 기간이 있는 목록은 주소에 날짜가 없어도 시작·끝이 채워진다.
+- `reset()`이 입력과 주소를 기본 기간까지 포함한 첫 진입 상태로 되돌린다. 초기화 뒤 따로 이동하던 프로젝트 코드와 `onReset` 연결은 지운다. 기본 기간이 없는 목록은 동작이 같다.
+- registry `list`의 `list-ui` 검사 복사본이 갱신됐다. `web-kit-registry record --update`로 설치 기록을 맞춘다.
+
 ## 12.0.0-rc.1
 
 `createHttp`에 필수 입력 `authRejectsBeforeExecution: boolean`이 생겼다. 서버의 401이 업무 실행 전(인증 필터)에서만 나는지 확인해 넘긴다.
