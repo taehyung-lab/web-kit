@@ -8,7 +8,7 @@ import { requestFormChange, writeFormValues } from './references';
 import { createFormNavigation, type FormNavigation as Navigation, type LeaveReason } from './navigation';
 import { lockField, type SaveFormEditor } from './save-form';
 type AnyEditor = SaveFormEditor<any, any>;
-type FieldEditor = Pick<AnyEditor, 'form' | 'fieldId' | 'isRequired' | 'isVisible' | 'registerChoice' | 'choiceRevisionStore'>;
+type FieldEditor = Pick<AnyEditor, 'form' | 'fieldId' | 'isRequired' | 'isVisible' | 'registerChoice' | 'choiceRevisionStore' | 'clearOnChange'>;
 const GuardContext = createContext<Navigation | undefined>(undefined);
 /** 대화창 안 폼의 범위. 닫기는 이 범위의 폼만 묻는다. */
 const ScopeContext = createContext<{ readonly id: object; readonly close: () => void } | undefined>(undefined);
@@ -107,7 +107,11 @@ export function useFormFieldBinding(editor: FieldEditor | AnyEditor, name: strin
   const visible = state !== 'hidden';
   return { id: editor.fieldId(name), required, visible,
     change: (value: unknown, handleChange: (value: any) => void, onApplied?: () => void) => {
-      void requestFormChange(editor.form, setBy(editor.form.state.values, name, value), (accepted) => {
+      const values = editor.form.state.values;
+      // 선언한 하위 칸은 상위 값이 실제로 바뀔 때만 같은 변경 후보에서 비운다(참조 정리도 이 후보로 판정한다).
+      const dependents = Object.is(getBy(values, name), value) ? [] : (editor.clearOnChange?.(name) ?? []);
+      const candidate = dependents.reduce((next, field) => setBy(next, field, emptyLike(getBy(next, field))), setBy(values, name, value));
+      void requestFormChange(editor.form, candidate, (accepted) => {
         flushSync(() => {
           writeFormValues(editor.form, accepted);
           handleChange(getBy(accepted, name));
@@ -116,6 +120,11 @@ export function useFormFieldBinding(editor: FieldEditor | AnyEditor, name: strin
       });
     },
   };
+}
+/** 비운 칸의 값: 배열은 [], 글자는 '', 그 밖은 undefined. */
+function emptyLike(value: unknown): unknown {
+  if (Array.isArray(value)) return [];
+  return typeof value === 'string' ? '' : undefined;
 }
 /** 문자열 입력에 기존 값과 상한을 반영한 변경 연결을 제공한다. */
 export function formTextBinding(value: unknown, maxLength: number | undefined, change: (next: string) => void) {
@@ -208,6 +217,7 @@ export function FormBindingProvider({ editor, submitOrigin, children }: { editor
     isRequired: (name) => latest.current.isRequired(name),
     isVisible: (name) => latest.current.isVisible(name),
     registerChoice: (name, nodes) => latest.current.registerChoice(name, nodes),
+    clearOnChange: (name) => latest.current.clearOnChange?.(name) ?? [],
   }), [editor.form, editor.choiceRevisionStore, fieldStateKey]);
   return createElement(FormBindingContext.Provider, { value: { editor, submitOrigin } },
     createElement(FieldEditorContext.Provider, { value: fields }, children));

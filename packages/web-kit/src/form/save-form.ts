@@ -43,6 +43,11 @@ export interface SaveFormOptions<
   /** 현재 칸의 표시 조건과 서버가 받는 빈 값을 한 곳에서 선언한다. */
   readonly conditionalFields?: (values: TInput) => readonly ConditionalField<TInput>[];
   readonly references?: readonly FormReference<TInput>[];
+  /**
+   * 사용자가 칸 하나를 바꾸면 함께 비울 하위 칸(예: 국가 → 지역, 유형 → 권한). field는 바뀐 칸의 경로(줄 안이면 그 줄 경로)다.
+   * 같은 변경에서 비우므로 상위만 바뀐 중간 상태가 없다. 비운 값은 배열이면 [], 글자면 '', 그 밖은 undefined다.
+   */
+  readonly clearOnChange?: (field: string) => readonly string[];
   /** 임시저장처럼 검증과 요청이 다른 동작. 완료 동작은 기본 저장에서 상속하지 않는다. */
   readonly secondary?: SecondarySave<TInput, TSecondaryOutput, TSecondaryResult>;
   /** 입력 → 저장 값 동기 검증. zod 4 등 Standard Schema 구현이면 되고, 비동기 검증(async refine 등)은 받지 않는다. */
@@ -869,6 +874,7 @@ export function useSaveForm<
     choiceRevisionStore,
     referenceChange: references.change,
     referenceFailure: references.failure,
+    clearOnChange: (field: string) => latest.current.clearOnChange?.(field) ?? [],
     identity: source.id,
     acknowledge: completion.current.acknowledge === true,
     saveMode,
@@ -940,6 +946,8 @@ export interface SaveFormEditor<TInput, TResult = unknown, TSteps extends SaveSt
   readonly submit: () => Promise<void>;
   readonly referenceChange?: ReferenceChange;
   readonly referenceFailure?: string;
+  /** 이 칸을 바꿀 때 함께 비울 칸(clearOnChange 선언). 칸 부품의 값 적용이 읽는다. */
+  readonly clearOnChange?: (field: string) => readonly string[];
   readonly submitSecondary?: () => Promise<void>;
   readonly saveMode?: 'primary' | 'secondary';
   readonly confirm: () => Promise<void>;

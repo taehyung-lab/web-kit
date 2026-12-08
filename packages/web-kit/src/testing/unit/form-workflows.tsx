@@ -118,8 +118,10 @@ function Example({
   source = initial,
   rules,
   onSecondarySaved,
+  clearOnChange,
 }: {
   rules?: readonly FormReference<Values>[];
+  clearOnChange?: (field: string) => readonly string[];
   onSecondarySaved?: () => void;
   mode?: 'clear' | 'block' | 'validate';
   id?: number;
@@ -138,6 +140,7 @@ function Example({
     schema: strict,
     source: { id, values: source },
     references: rules ?? references,
+    clearOnChange,
     save: primary,
     secondary: { schema: loose, save: secondary, confirm, onSaved: onSecondarySaved },
   });
@@ -416,6 +419,59 @@ it(title('G090', '다른 응답을 반환하는 두 저장의 완료 처리는 �
   expect(completed).toHaveBeenCalledExactlyOnceWith('first:DRAFT-1');
   await act(async () => editor.submit());
   expect(completed).toHaveBeenLastCalledWith('publish:42');
+});
+
+/** 원본 줄을 지우기 전에 그 칸이 원본을 모두 골랐는가(「전체」). */
+const selectedAll = (value: unknown, previous: readonly string[]) =>
+  Array.isArray(value) && previous.length > 0 && previous.every((id) => value.includes(id));
+
+it(title('G113', '묻지 않고 비우기로 선언한 칸은 확인 없이 정리하고, 묻는 칸이 함께 있으면 한 번 물어 모두 정리한다'), async () => {
+  const rules: readonly FormReference<Values>[] = [
+    { source: (v) => v.sources.map((row) => row.id), fields: () => ['choice', 'mirror'], clearSilently: selectedAll, message: '원본 필요' },
+  ];
+  const view = render(<Example rules={rules} source={{ ...initial, choice: '' }} />);
+  await act(async () => fireEvent.click(screen.getByText('삭제 a')));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(editor.form.state.values).toMatchObject({ sources: [{ id: 'b' }], mirror: ['b'] });
+  view.unmount();
+
+  render(<Example id={2} rules={rules} />);
+  fireEvent.click(screen.getByText('삭제 a'));
+  await screen.findByRole('alertdialog', { name: '1곳에서 쓰고 있습니다. 함께 정리할까요?' });
+  expect(editor.form.state.values.mirror).toEqual(['a', 'b']);
+  await act(async () => fireEvent.click(screen.getByText('함께 정리')));
+  expect(editor.form.state.values).toMatchObject({ sources: [{ id: 'b' }], choice: '', mirror: ['b'] });
+});
+
+it(title('G114', '일부만 고른 칸은 묻지 않고 비우기 판정이 거짓이라 확인을 거치고, 저장 검사도 같은 칸을 본다'), async () => {
+  const rules: readonly FormReference<Values>[] = [
+    { source: (v) => v.sources.map((row) => row.id), fields: () => ['mirror'], clearSilently: selectedAll, message: '원본 필요' },
+  ];
+  render(<Example rules={rules} source={{ ...initial, title: '제목', code: '코드', mirror: ['a'] }} />);
+  fireEvent.click(screen.getByText('삭제 a'));
+  await screen.findByRole('alertdialog', { name: '1곳에서 쓰고 있습니다. 함께 정리할까요?' });
+  await act(async () => fireEvent.click(screen.getByText('함께 정리')));
+  expect(editor.form.state.values.mirror).toEqual([]);
+  act(() => editor.form.setFieldValue('mirror', ['gone']));
+  await act(async () => editor.submitSecondary?.());
+  expect(secondary).not.toHaveBeenCalled();
+});
+
+it(title('G115', '상위 칸을 바꾸면 선언한 하위 칸을 같은 변경에서 비우고 다른 칸 입력은 하위 칸을 두며 중간 상태를 알리지 않는다'), async () => {
+  const clearOnChange = (field: string) => (field === 'code' ? ['choice', 'mirror'] : []);
+  render(<Example clearOnChange={clearOnChange} source={{ ...initial, code: 'k' }} />);
+  fireEvent.change(screen.getByLabelText(/^제목/), { target: { value: '새 제목' } });
+  expect(editor.form.state.values).toMatchObject({ choice: 'a', mirror: ['a', 'b'] });
+  const seen: { code: string; choice: string }[] = [];
+  const subscription = editor.form.store.subscribe(() => {
+    const { code, choice } = editor.form.state.values;
+    seen.push({ code, choice });
+  });
+  fireEvent.change(screen.getByLabelText(/^코드/), { target: { value: 'k2' } });
+  subscription.unsubscribe();
+  expect(editor.form.state.values).toMatchObject({ code: 'k2', choice: '', mirror: [] });
+  expect(seen.some((state) => state.code === 'k2' && state.choice === 'a')).toBe(false);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });
 
 {
