@@ -110,15 +110,85 @@ export interface SortKind<S extends string = string> {
   readonly default: S;
   readonly order: 'asc' | 'desc';
 }
-interface ServerChoicesKind<F extends SearchField<any> = SearchField<any>> {
+/**
+ * 서버 선택지 칸. field가 있으면 프로젝트가 직접 만든 주소 필드(특수 표현용)이고, 없으면 accepts(값 모양)로 키트가 주소를 읽고 쓴다.
+ * 값은 서버가 준 ID 그대로의 글자다(단일은 string, 다중은 string 배열).
+ */
+export interface ServerChoicesKind<F extends SearchField<any> | undefined = SearchField<any> | undefined, M extends boolean = boolean> {
   readonly kind: 'serverChoices';
   readonly field: F;
-  readonly multiple: boolean;
+  readonly accepts: ((value: string) => boolean) | undefined;
+  readonly multiple: M;
 }
 
-/** 직접 선언한 주소 필드를 서버 선택지 칸에 연결한다. 조회는 connectSearch의 checks에서 받는다. */
-export function serverChoices<const F extends SearchField<any>>(field: F, options: { readonly multiple: boolean }): ServerChoicesKind<F> {
-  return { kind: 'serverChoices', field, multiple: options.multiple };
+/** 서버 선택지 ID의 모양. 정규식이나 검사 함수로 준다(예: 양의 정수 `/^[1-9]\d*$/`). */
+export type ChoiceIdPattern = RegExp | ((value: string) => boolean);
+
+/**
+ * 서버 선택지 칸. 값 모양(pattern)과 multiple만 주면 주소 읽기·쓰기는 키트가 한다:
+ * - 읽기: 라우터가 숫자로 읽은 값(`?venue=7` → 7)과 글자 값(`"7"`)을 같은 글자 ID로 읽는다. 다중은 정책 choices 형식이고
+ *   중복을 빼며 모양이 틀린 항목만 버린다(`7,7,bad` → `['7']`). 단일 값이 틀리거나 남는 항목이 없으면 기본값이다.
+ * - 쓰기: 숫자로 왕복해도 같은 글자인 안전 정수(`'7'`)는 숫자로 써서 라우터가 따옴표(`%227%22`)를 붙이지 않게 하고,
+ *   그 밖(`'area:서울'`, 안전 정수를 넘는 숫자 모양)은 글자 그대로 쓴다. 옛 따옴표 주소도 읽는다.
+ * 선택지에 없는 ID는 connectSearch checks의 선택지 확인이 뺀다.
+ * 특수 표현이 필요하면 직접 만든 주소 필드를 `serverChoices(field, { multiple })`로 넘긴다.
+ */
+export function serverChoices<const M extends boolean>(options: { readonly pattern: ChoiceIdPattern; readonly multiple: M }): ServerChoicesKind<undefined, M>;
+export function serverChoices<const F extends SearchField<any>>(field: F, options: { readonly multiple: boolean }): ServerChoicesKind<F>;
+export function serverChoices(
+  first: SearchField<any> | { readonly pattern: ChoiceIdPattern; readonly multiple: boolean },
+  options?: { readonly multiple: boolean },
+): ServerChoicesKind {
+  if (options !== undefined) return { kind: 'serverChoices', field: first as SearchField<any>, accepts: undefined, multiple: options.multiple };
+  const { pattern, multiple } = first as { readonly pattern: ChoiceIdPattern; readonly multiple: boolean };
+  const accepts =
+    typeof pattern === 'function'
+      ? pattern
+      : (value: string) => {
+          pattern.lastIndex = 0;
+          return pattern.test(value);
+        };
+  return { kind: 'serverChoices', field: undefined, accepts, multiple };
+}
+
+/** 주소에서 읽은 ID 하나. 라우터는 `?id=7`을 숫자로 넘기므로 유한한 숫자도 글자로 받는다. */
+function choiceId(raw: unknown): string | undefined {
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return String(raw);
+  return undefined;
+}
+
+/** 주소에 쓸 ID 하나. 숫자로 왕복해도 같은 글자인 안전 정수만 숫자로 써서 라우터가 따옴표를 붙이지 않게 한다. */
+function choiceIdUrl(value: string): string | number {
+  const number = Number(value);
+  return Number.isSafeInteger(number) && String(number) === value ? number : value;
+}
+
+/** 값 모양 선언에서 키트가 만드는 주소 필드. */
+function serverChoicesField(accepts: (value: string) => boolean, multiple: boolean, policy: ListSearchPolicy): SearchField<any> {
+  if (!multiple)
+    return {
+      schema: schema((raw) => {
+        const id = choiceId(raw);
+        return id !== undefined && accepts(id) ? { value: id } : FAIL;
+      }),
+      default: undefined,
+      encode: (value: string) => choiceIdUrl(value),
+    };
+  const { format, allToken } = policy.choices;
+  return {
+    schema: schema((raw) => {
+      const single = choiceId(raw);
+      const items =
+        format === 'comma' ? (single === undefined ? undefined : single.split(',')) : Array.isArray(raw) ? raw.map(choiceId) : single === undefined ? undefined : [single];
+      if (items === undefined) return FAIL;
+      if (allToken !== undefined && items.includes(allToken)) return { value: [] };
+      const ids = [...new Set(items.filter((item): item is string => item !== undefined && accepts(item)))];
+      return ids.length > 0 ? { value: ids } : FAIL;
+    }),
+    default: [] as readonly string[],
+    encode: (ids: readonly string[]) => (format === 'comma' ? choiceIdUrl(ids.join(',')) : ids.map(choiceIdUrl)),
+  };
 }
 
 type Kind = ServerChoicesKind | KeywordsKind | ChoicesKind | DateRangeKind | PagingKind | SortKind;
@@ -201,7 +271,12 @@ type DateFields<T extends string, D extends DateKeys> = { readonly [_ in D['from
 type FieldsOfKind<N extends string, K, P extends ListSearchPolicy> =
   K extends KeywordsKind<infer T>
     ? { readonly [_ in N]: RequiredField<readonly Keyword<T>[]> }
-    : K extends ServerChoicesKind<infer Field> ? { readonly [_ in N]: Field }
+    : K extends ServerChoicesKind<infer Field, infer M>
+      ? Field extends SearchField<any>
+        ? { readonly [_ in N]: Field }
+        : [M] extends [true]
+          ? { readonly [_ in N]: RequiredField<readonly string[]> }
+          : { readonly [_ in N]: OptionalField<string> }
     : K extends ChoicesKind<infer T, infer M>
       ? [M] extends [true]
         ? { readonly [_ in N]: RequiredField<readonly T[]> }
@@ -276,7 +351,7 @@ export function listSearch<const P extends ListSearchPolicy, const F extends Rec
     }
     switch (entry.kind) {
       case 'serverChoices':
-        put(name, entry.field);
+        put(name, entry.field ?? serverChoicesField(entry.accepts!, entry.multiple, policy));
         meta[name] = { kind: 'serverChoices', multiple: entry.multiple };
         break;
       case 'keywords': {

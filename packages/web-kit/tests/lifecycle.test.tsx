@@ -189,6 +189,35 @@ it("retries completion without repeating a committed request", async () => {
   expect(result.current.state.kind).toBe("closed");
 });
 
+it("hands the completion retry the same result object the request returned", async () => {
+  // 완료(onSuccess) 재시도는 요청을 다시 보내지 않고, 처음 받은 결과 객체를 그대로(Object.is) 다시 넘긴다.
+  // 소비자는 이 객체에 "안내는 이미 했다" 같은 완료 진행 표시를 남겨 재시도에서 이어 갈 수 있다.
+  const returned = { id: 7 };
+  const run = vi.fn(async (_id: number) => returned);
+  const onSuccess = vi
+    .fn<(result: { id: number }) => Promise<void>>()
+    .mockRejectedValueOnce(new Error("navigation failed"))
+    .mockResolvedValueOnce(undefined);
+  const { result } = renderHook(() =>
+    useConfirmationState({
+      run,
+      onSuccess,
+      onError: (failure: unknown) => ({ kind: "show", failure }),
+    }),
+  );
+  act(() => result.current.request(1));
+  await act(async () => {
+    await result.current.confirm();
+  });
+  await act(async () => {
+    await result.current.confirm();
+  });
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(onSuccess).toHaveBeenCalledTimes(2);
+  expect(onSuccess.mock.calls[0]![0]).toBe(returned);
+  expect(Object.is(onSuccess.mock.calls[1]![0], onSuccess.mock.calls[0]![0])).toBe(true);
+});
+
 it("invalidates an open confirmation and late completion when identity changes", async () => {
   let resolve!: () => void;
   const onSuccess = vi.fn();

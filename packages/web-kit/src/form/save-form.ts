@@ -30,6 +30,7 @@ export interface SecondarySave<TInput, TOutput, TResult> {
   readonly save: (values: TOutput, submitted: TInput, step: SaveStep) => Promise<TResult>;
   readonly confirm?: boolean;
   readonly acknowledge?: boolean;
+  /** 두 번째 저장의 완료 처리. 기본 onSaved와 같이 재시도도 같은 결과 객체(Object.is)를 받는다. */
   readonly onSaved?: (result: TResult, step: CompletionStep) => unknown;
 }
 
@@ -89,7 +90,7 @@ export interface SaveFormOptions<
   /**
    * 이 폼의 저장이 끝난 뒤 저장 함수의 결과로 한 번 실행한다(이동·알림). 늦은 결과에는 실행하지 않는다.
    * 끝날 때까지(Promise면 settle까지) 단계는 `saved`라 다시 저장할 수 없다. 실패하면 `completionFailure`가 되고
-   * `complete()`가 이것만 다시 실행한다(저장 요청은 다시 나가지 않는다).
+   * `complete()`가 이것만 다시 실행한다(저장 요청은 다시 나가지 않는다). 다시 실행해도 저장 함수가 돌려준 같은 결과 객체(Object.is)를 받는다.
    * 콜백 내부에서 추가 await 뒤 효과를 실행할 때는 두 번째 인자의 step.isCurrent()를 확인한다.
    * 업무상 이전 결과를 폐기하고 새 제출해도 안전하면 필요한 정리를 마친 뒤 `DiscardSaveAttempt`를 반환한다.
    */
@@ -299,7 +300,7 @@ export function useSaveForm<
   /** 질문 수는 제출에 귀속한다. 이전 제출의 질문은 현재 저장의 덮개를 바꾸지 않는다. */
   const [asking, setAsking] = useState<{ readonly token: object; readonly count: number } | undefined>(undefined);
 
-  const choices = useRef(new Map<string, { token: object; nodes: readonly ChoiceNode[] }>());
+  const choices = useRef(new Map<string, { token: object; nodes: readonly ChoiceNode[]; empty: string | undefined }>());
   const projectedChoices = useRef(new WeakMap<object, TInput>());
   const [choiceRevision, updateChoices] = useState(0);
   const [choiceRevisionStore] = useState(() => new Store(0));
@@ -314,9 +315,10 @@ export function useSaveForm<
     const known = projectedChoices.current.get(input);
     if (known !== undefined) return known;
     let next = input;
-    for (const [name, { nodes }] of choices.current) {
+    for (const [name, { nodes, empty }] of choices.current) {
       const before = getBy(next, name) as ChoiceValue;
-      const after = normalizeChoiceValue(before, nodes);
+      // 빈 값을 정한 칸(Form.Select의 '')은 목록 밖 글자 값을 undefined 대신 그 빈 값으로 바꿔 칸의 값 타입을 지킨다.
+      const after = normalizeChoiceValue(before, nodes) ?? (typeof before === 'string' ? empty : undefined);
       if (!evaluate(before, after)) next = setBy(next, name, after);
     }
     projectedChoices.current.set(input, next);
@@ -331,9 +333,9 @@ export function useSaveForm<
     return !fieldIsHidden(latest.current.conditionalFields?.(form.state.values) ?? [], field);
   }
   /** 마운트된 선택 칸의 전체 선택지만 등록하고 해제한다. */
-  function registerChoice(name: string, nodes: readonly ChoiceNode[]) {
+  function registerChoice(name: string, nodes: readonly ChoiceNode[], empty?: string) {
     const token = {};
-    choices.current.set(name, { token, nodes });
+    choices.current.set(name, { token, nodes, empty });
     invalidateChoiceProjection();
     return () => {
       if (choices.current.get(name)?.token !== token) return;
@@ -937,7 +939,8 @@ export interface SaveFormEditor<TInput, TResult = unknown, TSteps extends SaveSt
   readonly unattachedFieldErrors: readonly FieldError[];
   readonly baseline: TInput;
   /** 복사형 Choice가 준비된 전체 선택지를 연결한다. 원본 값은 유지한다. */
-  readonly registerChoice: (name: string, nodes: readonly ChoiceNode[]) => () => void;
+  /** 전체 선택지를 등록한다. empty를 주면 목록 밖 글자 값은 undefined 대신 그 값(예: '')으로 정리한다. */
+  readonly registerChoice: (name: string, nodes: readonly ChoiceNode[], empty?: string) => () => void;
   readonly isDirty: boolean;
   readonly isSaving: boolean;
   readonly getState: () => { readonly stage: SaveStage<TInput>['kind']; readonly isDirty: boolean; readonly isSaving: boolean };

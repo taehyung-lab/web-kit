@@ -51,6 +51,7 @@ const expected = {
     "removeRow",
     "requestFormChange",
     "sectionErrorCount",
+    "useFormArrayAddIssue",
     "useFormBinding",
     "useFormCancel",
     "useFormChoiceBinding",
@@ -95,6 +96,7 @@ const expected = {
     "useListVirtualRows"
   ],
   "dialog": [
+    "confirmationAfterFailure",
     "useAcknowledgeBinding",
     "useConfirmBinding",
     "useConfirmationState",

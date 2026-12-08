@@ -11,8 +11,9 @@ import {
   Dialog as DialogRoot,
   DialogTitle,
 } from '@/components/ui/dialog';
-import type { useConfirmationState } from '@boosterlab/web-kit/dialog';
+import type { CanSendAgain, useConfirmationState } from '@boosterlab/web-kit/dialog';
 import {
+  confirmationAfterFailure,
   useAcknowledgeBinding,
   useConfirmBinding,
   useDialogBinding,
@@ -44,6 +45,11 @@ export interface ConfirmationDefaults {
   readonly completionMessage?: ReactNode;
   /** 그때 확인 버튼 문구(후속 처리만 다시 한다). */
   readonly retryLabel?: string;
+  /**
+   * 요청이 이 실패로 끝났을 때 같은 요청을 다시 보내도 되는가(요청이 던진 실패 그대로 받는다).
+   * false면 실패 뒤 실행 버튼을 빼고 [닫기]만 남긴다. ConfirmationDialog와 목록 일괄 작업 확인창이 같이 쓴다. 생략하면 늘 다시 시도할 수 있다.
+   */
+  readonly canSendAgain?: CanSendAgain;
 }
 
 const DialogLabelsContext = createContext<DialogLabels | undefined>(undefined);
@@ -70,6 +76,11 @@ export function DialogDefaults({
       </ConfirmationDefaultsContext.Provider>
     </DialogLabelsContext.Provider>
   );
+}
+
+/** 앱이 선언한 재전송 판정(DialogDefaults confirmation.canSendAgain). 목록 일괄 작업 확인창도 이것을 쓴다. */
+export function useCanSendAgain(): CanSendAgain | undefined {
+  return useContext(ConfirmationDefaultsContext).canSendAgain;
 }
 
 /** 앱 기본 문구를 읽는다. 공급이 없으면 조용히 다른 언어로 그리지 않고 바로 오류로 알린다. */
@@ -165,6 +176,7 @@ export function ConfirmDialog({
   pendingLabel,
   returnFocus,
   acknowledge = false,
+  closeOnly = false,
 }: {
   readonly open: boolean;
   readonly title: ReactNode;
@@ -179,6 +191,8 @@ export function ConfirmDialog({
   readonly returnFocus?: RefObject<HTMLElement | null>;
   /** 같은 창에서 실행 결과를 확인한다. [확인]만 남고 닫기 요청은 막는다. */
   readonly acknowledge?: boolean;
+  /** 다시 보내도 같은 결과인 실패 뒤(AfterFailure 'close'). 실행 버튼을 빼고 [닫기]만 남기고 초점을 [닫기]에 둔다. */
+  readonly closeOnly?: boolean;
 }) {
   const labels = useDialogLabels('ConfirmDialog');
   const binding = useConfirmBinding({ pending, onConfirm, onCancel });
@@ -194,22 +208,26 @@ export function ConfirmDialog({
         <>
           {!acknowledge && (
             <Button
+              // 실행 버튼이 사라지면 초점이 창 밖으로 떨어지지 않게 [닫기]로 옮긴다.
+              ref={closeOnly ? focusAcknowledgement : undefined}
               type="button"
               variant="outline"
               disabled={binding.locked}
               onClick={binding.cancel}
             >
-              {cancelLabel ?? labels.cancel}
+              {closeOnly ? labels.close : (cancelLabel ?? labels.cancel)}
             </Button>
           )}
-          <Button
-            ref={acknowledge ? focusAcknowledgement : undefined}
-            type="button"
-            disabled={binding.locked}
-            onClick={binding.confirm}
-          >
-            {acknowledge ? labels.confirm : (confirmLabel ?? labels.confirm)}
-          </Button>
+          {(acknowledge || !closeOnly) && (
+            <Button
+              ref={acknowledge ? focusAcknowledgement : undefined}
+              type="button"
+              disabled={binding.locked}
+              onClick={binding.confirm}
+            >
+              {acknowledge ? labels.confirm : (confirmLabel ?? labels.confirm)}
+            </Button>
+          )}
           {pending ? <Pending label={pendingLabel ?? labels.pending} /> : null}
         </>
       }
@@ -265,6 +283,7 @@ export function AlertDialog({
 /**
  * 확인 수명의 표현 연결. 오류 분류·실행·대상 결정은 호출자가 소유한다.
  * 실패·완료 문구는 화면 값 → DialogDefaults confirmation 순으로 고른다. 실패 문구가 어디에도 없으면 바로 오류다.
+ * 실패 뒤 실행 버튼은 키트(afterFailure)가 정하고, 다시 보내도 되는가는 DialogDefaults confirmation.canSendAgain 한 곳의 판정을 쓴다.
  */
 export function ConfirmationDialog<T, F>({
   confirmation,
@@ -305,6 +324,8 @@ export function ConfirmationDialog<T, F>({
       }
       open={state.kind === 'open' && !covered}
       pending={state.kind === 'open' && state.pending}
+      // 실패 뒤 실행 버튼은 키트가 정한다(완료 처리만 실패면 다시 시도, 요청 실패는 앱 판정 canSendAgain).
+      closeOnly={confirmationAfterFailure(state, defaults.canSendAgain) === 'close'}
       onConfirm={() => void confirm(action)}
       onCancel={close}
     >

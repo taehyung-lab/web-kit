@@ -13,8 +13,12 @@ export declare const defaultDialogLabels: DialogLabels;
  * 앱 맨 위에 한 번 두고 대화창 기본 문구 전체를 넘긴다. 이 아래의 Dialog·ConfirmDialog·AlertDialog(폼·목록이 그리는 창 포함)가 이 문구를 쓴다.
  * 폼 기본 문구(FormDefaults)와 따로 두어, 폼 없이 대화창만 설치한 앱도 이것만으로 쓴다.
  */
-export declare function DialogDefaults({ labels, children }: {
+export declare function DialogDefaults({ labels, confirmation, children }: {
     readonly labels: DialogLabels;
+    /** 확인 수명 창·일괄 작업 확인창의 앱 기본값. canSendAgain: 요청이 이 실패로 끝났을 때 같은 요청을 다시 보내도 되는가. */
+    readonly confirmation?: {
+        readonly canSendAgain?: (failure: unknown) => boolean;
+    };
     readonly children: ReactNode;
 }): import("react").JSX.Element;
 export interface DialogProps {

@@ -75,3 +75,30 @@ const wrongLabel: Layout = { ...layout, term: { section: 'basic', valueLabels: {
 // @ts-expect-error 서버 선택지 조회 연결 누락
 connectSearch(filterSearch);
 void [missingFilter, wrongLabel];
+
+// 값 모양만 준 서버 선택지 칸: 단일은 글자 ID 하나(없을 수 있음), 다중은 글자 ID 배열이다. tree만 준 checks로 연결할 수 있다.
+const idSearch = listSearch({
+  policy,
+  fields: {
+    venue: serverChoices({ pattern: /^[1-9]\d*$/, multiple: false }),
+    organizationIds: serverChoices({ pattern: (value) => value !== '', multiple: true }),
+  },
+});
+const venueId: SearchValues<typeof idSearch>['venue'] = undefined;
+const organizationIds: SearchValues<typeof idSearch>['organizationIds'] = ['7'];
+// @ts-expect-error 단일 칸은 배열이 아니다
+const wrongVenue: SearchValues<typeof idSearch>['venue'] = ['7'];
+// @ts-expect-error 다중 칸은 undefined가 아니다
+const wrongIds: SearchValues<typeof idSearch>['organizationIds'] = undefined;
+void [venueId, organizationIds, wrongVenue, wrongIds];
+const treeQuery = { queryKey: ['ids'], queryFn: async () => [{ id: '7' }] };
+connectSearch(idSearch, {
+  checks: {
+    venue: { options: () => treeQuery, tree: (items: readonly { id: string }[]) => items.map((item) => ({ value: item.id, label: item.id })) },
+    organizationIds: { options: () => treeQuery, allowed: (items: readonly { id: string }[]) => items.map((item) => item.id) },
+  },
+});
+connectSearch(idSearch, {
+  // @ts-expect-error 확인에는 tree나 allowed가 필요하다
+  checks: { venue: { options: () => treeQuery }, organizationIds: { options: () => treeQuery, tree: () => [] } },
+});

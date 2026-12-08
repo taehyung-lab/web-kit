@@ -3,7 +3,7 @@ export { useSaveForm, formFieldControlId, FormRejection, DiscardSaveAttempt, typ
 
 export { createFormMessages } from './messages';
 
-export { FormArrayField, type ArrayForm, type FormArrayRows } from './array';
+export { FormArrayField, useFormArrayAddIssue, type ArrayForm, type FormArrayAddIssue, type FormArrayRowEnter, type FormArrayRows } from './array';
 
 export { appendRow, moveRow, removeRow } from './rows';
 

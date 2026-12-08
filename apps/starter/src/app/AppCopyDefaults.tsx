@@ -36,6 +36,7 @@ export function AppCopyDefaults({ children }: { readonly children: ReactNode }) 
           sectionErrors: (count) => t('common.sectionErrors', { count }),
           referenceTitle: (count) => t('common.referenceTitle', { count }),
           referenceConfirm: t('common.referenceConfirm'),
+          noOptions: t('common.noOptions'),
         }}
         formatError={formatError}
         // 완료 처리 실패와 화면 절차가 정한 폼 한 줄(FormRejection root)은 키트 문구·그 문구를 그대로 쓰고, 그 밖의 저장 실패는 실패 종류별 문구로 바꾼다.

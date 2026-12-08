@@ -75,6 +75,7 @@ function FilterActions({
 /**
  * 접을 수 있는 상세 필터. 접어도 입력은 초안에 남는다. names는 접힌 칸의 이름(다른 부품의 name과 같은 이름)이고,
  * 처음에는 닫히고, 그 칸에 걸러 내는 확정 조건이 있으면(빈 결과의 filtered와 같은 칸 규칙) 펼친 채 시작한다. 기간 칸의 주소 키는 선언에서 푼다.
+ * 안의 칸은 처음 펼칠 때 그리고(접힌 선택 칸의 선택지 조회가 미리 나가지 않는다) 그 뒤에는 접어도 남긴다.
  */
 function FilterDetails({
   model: explicitModel,
@@ -88,7 +89,7 @@ function FilterDetails({
   readonly triggerClassName?: string;
 } & { readonly model?: ListModel }) {
   const { model, copy } = useListContext(explicitModel);
-  const { open, id, toggle } = useListDetailsBinding(model, names);
+  const { open, rendered, id, toggle } = useListDetailsBinding(model, names);
   return (
     <>
       <Button
@@ -101,8 +102,9 @@ function FilterDetails({
       >
         {copy.detail}
       </Button>
+      {/* 영역은 늘 두어 aria-controls 대상이 있고, 안의 칸은 처음 펼칠 때 그린다(rendered). */}
       <div id={id} hidden={!open} className="grid gap-4">
-        {children}
+        {rendered ? children : null}
       </div>
     </>
   );
@@ -147,6 +149,8 @@ function Choice({
         id={id}
         nodes={choices}
         value={rule.view(field.value)}
+        // 다중 필터가 비어 제한 없음이면 요약은 allLabel(「전체」)이다. 일부만 고르면 이름이다.
+        unrestricted={rule.unrestricted(field.value)}
         onValueChange={(next) => field.set(rule.commit(next, field.value))}
         aria-required={field.required}
         aria-invalid={message !== undefined}

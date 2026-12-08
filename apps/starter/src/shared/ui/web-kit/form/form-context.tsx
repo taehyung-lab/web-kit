@@ -1,5 +1,10 @@
 // 파일 책임: 폼 부품이 함께 읽는 문구·앱 기본값(FormDefaults)·폼 context와 확인창 내용 타입. 다른 폼 파일은 여기만 아래 층으로 읽는다(순환 없음).
-import { useFormBinding, useFormFieldEditor, type SaveFormEditor } from '@boosterlab/web-kit/form';
+import {
+  useFormBinding,
+  useFormFieldEditor,
+  type FormArrayRowEnter,
+  type SaveFormEditor,
+} from '@boosterlab/web-kit/form';
 import { createContext, useContext, type ReactNode } from 'react';
 
 /** 폼 기본 문구 전체. 키트에 문구가 늘면 이 타입이 늘어 FormDefaults에 넘기는 값의 타입 검사가 실패한다(빠진 문구를 조용히 채우지 않는다). */
@@ -26,6 +31,13 @@ export interface FormMessages {
   readonly referenceTitle: (count: number) => string;
   /** 참조 정리 확인창의 진행 버튼. */
   readonly referenceConfirm: string;
+  /** 준비된 선택지가 빈 배열일 때 열린 목록·목록 자리에 보이는 안내. 칸의 `emptyMessage`가 앞선다. */
+  readonly noOptions: string;
+  /**
+   * 선택 칸(Form.Choice·Form.Select)의 값 중 준비된 전체 선택지에 없어 표시·제출에서 뺀 값의 수를 칸 아래에 알리는 문구.
+   * 선택이다: 없으면 알리지 않는다(값은 그대로 뺀다). 칸의 `notice`가 앞선다.
+   */
+  readonly choiceCleared?: (count: number) => string;
 }
 
 /** 키트가 제공하는 한국어 폼 문구. 한국어 앱은 이 값을 FormDefaults에 그대로 넘긴다(공급이 없으면 한국어로 떨어지지 않고 오류가 난다). */
@@ -48,6 +60,7 @@ export const defaultFormMessages: FormMessages = {
   sectionErrors: (count: number) => `오류 ${count}개`,
   referenceTitle: (count: number) => `${count}곳에서 쓰고 있습니다. 함께 정리할까요?`,
   referenceConfirm: '함께 정리',
+  noOptions: '선택지가 없습니다.',
 };
 
 /** 실패가 보이는 자리. save는 저장 실패 한 줄, completion은 저장 뒤 완료 처리 실패, options는 선택지 조회 실패다. */
@@ -66,6 +79,11 @@ export interface FormDefaultsValue {
   readonly messages: FormMessages;
   readonly formatError?: FormatFieldError;
   readonly renderFailure?: RenderFormFailure;
+  /**
+   * 배열 줄(Form.Array) 안 글자 칸에서 누른 Enter의 뜻. 앱 전체에 한 번 정하고 배열마다 적지 않는다.
+   * 'submit'(기본)은 폼 제출, 'add'는 그 배열의 [추가](`rows.add`)다. 'add'에서 `add`가 없는 배열·최대 줄 수면 제출도 추가도 하지 않는다.
+   */
+  readonly arrayRowEnter?: FormArrayRowEnter;
 }
 const FormDefaultsContext = createContext<FormDefaultsValue | undefined>(undefined);
 
@@ -92,6 +110,7 @@ export function useFormDefaults(): FormDefaultsValue {
 export type AnyEditor = SaveFormEditor<any, any>;
 export type FormContextValue = {
   readonly copy: FormMessages;
+  readonly arrayRowEnter: FormArrayRowEnter;
   readonly renderFailure: RenderFormFailure;
   readonly formatError: (errors: readonly unknown[]) => string | undefined;
 };
