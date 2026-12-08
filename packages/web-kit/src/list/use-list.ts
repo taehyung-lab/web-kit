@@ -150,19 +150,22 @@ export function useList<
   const { definition } = options;
   const latest = useRef(options);
   latest.current = options;
-  // 기간 선택의 기준일은 목록을 열 때·검색 제출·초기화 때만 새로 잡는다. 페이지·정렬 이동과 다시 그리기는 같은 날짜를 써서
-  // 자정을 지나도 화면 표시·조회·다운로드의 날짜가 어긋나지 않는다.
-  const periodToday = definition.periodChoices[0]?.today;
-  const asOf = useRef<string | undefined>(undefined);
-  asOf.current ??= periodToday?.();
-  const full = definition.resolve(definition.read(options.urlSearch), { today: asOf.current });
-  const current = definition.canonical(full);
-  const urlKey = JSON.stringify(current);
-  const values = full as Record<string, unknown>;
   // 보기 값(page·size·sort·order)을 뺀 필터 부분. 초안 수명은 이것을 따른다.
   const viewKeys: readonly string[] = Object.values(definition.view);
   const filterOf = (value: Readonly<Record<string, unknown>>) =>
     Object.fromEntries(Object.entries(value).filter(([key]) => !viewKeys.includes(key)));
+  // 기간 선택의 기준일은 새 방문(메뉴 등으로 다시 들어옴)·주소의 검색 조건 변경·검색 제출·초기화 때 새로 잡는다.
+  // 페이지·정렬 이동과 다시 그리기는 같은 날짜를 써서 자정을 지나도 화면 표시·조회·다운로드의 날짜가 어긋나지 않는다.
+  const periodToday = definition.periodChoices[0]?.today;
+  const visit = useVisit();
+  const urlRead = definition.read(options.urlSearch);
+  const entryKey = JSON.stringify([visit, filterOf(urlRead as Readonly<Record<string, unknown>>)]);
+  const asOf = useRef<{ key: string; day: string | undefined } | undefined>(undefined);
+  if (asOf.current?.key !== entryKey) asOf.current = { key: entryKey, day: periodToday?.() };
+  const full = definition.resolve(urlRead, { today: asOf.current.day });
+  const current = definition.canonical(full);
+  const urlKey = JSON.stringify(current);
+  const values = full as Record<string, unknown>;
   const filterKey = JSON.stringify(filterOf(current));
   const codec = (options.draft ?? {
     from: (search: FullSearch<F>) => search,
@@ -315,7 +318,7 @@ export function useList<
 
   /** 선언한 첫 진입 상태. 기본 기간은 지금 기준일의 날짜로 계산한다. */
   function initialSearch(): FullSearch<F> {
-    return definition.resolve({ searched: definition.defaults.searched } as never, { today: asOf.current });
+    return definition.resolve({ searched: definition.defaults.searched } as never, { today: asOf.current?.day });
   }
 
   /** 같은 조건이면 다시 조회, 다르면 URL push. */
@@ -383,7 +386,7 @@ export function useList<
 
   /** 추가된 키워드와 기간을 정리·검증한 뒤 첫 페이지로 확정한다. 보기 상태(size·sort·order)는 지금 값 그대로다. */
   function submit() {
-    asOf.current = periodToday?.();
+    asOf.current = { key: entryKey, day: periodToday?.() };
     setSubmitVersion((version) => version + 1);
     const merged = withPendingKeywords(draftLatest.current);
     const draft = withValidPeriods(merged.draft);
@@ -391,7 +394,7 @@ export function useList<
     const issues = [...requiredIssues(criteria), ...keywordLimitIssues(definition.meta ?? {}, criteria), ...(latest.current.validateDraft?.(draft) ?? [])];
     setDraft({ ...merged, draft, issues });
     if (issues.length > 0) return;
-    const next = definition.resolve({ ...criteria, ...firstPage(), searched: true } as never, { today: asOf.current });
+    const next = definition.resolve({ ...criteria, ...firstPage(), searched: true } as never, { today: asOf.current?.day });
     // 비동기 Router 이동이 현재 URL로 한 번 더 렌더해도 입력을 지우지 않는다.
     const nextFilterKey = JSON.stringify(filterOf(definition.canonical(next)));
     submittedInputs.current = nextFilterKey === filterKey ? undefined : { key: nextFilterKey, inputs: merged.inputs };
@@ -444,7 +447,6 @@ export function useList<
   const [actionFailure, setActionFailure] = useState<RequestFailure>();
   const uncertainAction = useRef<RequestFailure | undefined>(undefined);
   // 결과 불명의 실패 안내(다시 조회 버튼)는 그 방문의 것이라 방문이 바뀌면 지운다. 행을 고를 수 있는지는 위 trusted가 따로 지킨다.
-  const visit = useVisit();
   const [lockVisit, setLockVisit] = useState(visit);
   if (lockVisit !== visit) {
     setLockVisit(visit);
@@ -632,7 +634,7 @@ export function useList<
     reset: () => {
       submittedInputs.current = undefined;
       setResetVersion((version) => version + 1);
-      asOf.current = periodToday?.();
+      asOf.current = { key: entryKey, day: periodToday?.() };
       const initial = initialSearch();
       setDraft({ key: filterKey, draft: codec.from(initial), issues: [], inputs: {} });
       commit(initial);

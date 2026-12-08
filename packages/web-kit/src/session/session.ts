@@ -150,17 +150,19 @@ export function createSession<C extends Credentials>({
 
   /**
    * 세대마다 한 번만 끝낸다. 이 탭이 끝낸 세션은 잡아 둔 자격증명으로 서버 로그아웃을 한 번 보낸다.
-   * 끝내기 전에 저장소를 다시 읽는다. 다른 탭이 이미 다른 계정으로 로그인했거나 로그아웃했는데 그 알림이 아직 오지 않았으면,
-   * 이 탭의 옛 세션 종료가 그 결과를 지우지 않게 저장소 값을 받아들이고 끝낸다(서버 로그아웃도 보내지 않는다).
+   * 끝내기 전에 저장소를 다시 읽는다. 다른 탭이 이미 다른 계정으로 로그인했는데 그 알림이 아직 오지 않았으면,
+   * 이 탭의 옛 세션 종료가 새 계정을 지우지 않게 교체로 받아들인다(서버 로그아웃도 보내지 않는다).
+   * 저장소가 비어 있으면(다른 탭 로그아웃, 또는 읽을 수 없는 저장소) 지킬 새 계정이 없으므로 그대로 끝내고 서버 로그아웃을 보낸다.
    */
   function endBy(by: 'local' | 'idle' | 'server', cause: unknown) {
     if (current === null) return;
     const stored = store.read();
-    if (stored?.sessionId !== current.sessionId) {
+    if (stored !== null && stored.sessionId !== current.sessionId) {
       acceptStored(stored);
       return;
     }
-    const ended = stored.credentials;
+    // 같은 세션이면 다른 탭이 회전한 최신 토큰으로 로그아웃한다.
+    const ended = (stored ?? current).credentials;
     current = null;
     store.write(null);
     advance(cause === undefined ? { kind: 'ended', by } : { kind: 'ended', by, cause });

@@ -434,7 +434,7 @@ describe('종료는 이 탭이 아는 세션일 때만', () => {
     expect(changes).toEqual([{ kind: 'replaced' }]);
   });
 
-  it('저장소가 이미 비었으면(다른 탭 로그아웃) 다른 탭 종료로 받아들이고 서버 로그아웃을 다시 보내지 않는다', () => {
+  it('저장소가 비어 있으면(다른 탭 로그아웃·읽을 수 없는 저장소) 지킬 계정이 없으므로 이 탭의 종료로 끝내고 서버 로그아웃을 보낸다', () => {
     const memory = memoryStore();
     const signOut = vi.fn(async () => undefined);
     const session = createSession({ store: memory.store, reissue: vi.fn(), signOut });
@@ -442,9 +442,9 @@ describe('종료는 이 탭이 아는 세션일 때만', () => {
     const changes: SessionChange[] = [];
     session.subscribe((change) => changes.push(change));
     memory.store.write(null);
-    session.expireIdle();
-    expect(changes).toEqual([{ kind: 'ended', by: 'other-tab' }]);
-    expect(signOut).not.toHaveBeenCalled();
+    session.end();
+    expect(changes).toEqual([{ kind: 'ended', by: 'local' }]);
+    expect(signOut).toHaveBeenCalledWith({ accessToken: 'mine', loginId: 'one' });
   });
 
   it('저장소가 같은 세션(토큰만 회전)이면 그대로 끝내고 최신 토큰으로 서버 로그아웃을 보낸다', () => {

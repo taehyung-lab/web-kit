@@ -26,6 +26,7 @@ import {
   type KeywordCodec,
 } from '../src/search/list-search';
 import { useList } from '../src/list/use-list';
+import { createLifetime, LifetimeProvider, type Lifetime } from '../src/lifetime';
 
 /** 시험용 문자열 표현: `field:value|field:value`. */
 const pipeCodec: KeywordCodec = {
@@ -246,26 +247,84 @@ describe('useList 제출', () => {
           fields: { period: dateRange({ defaultPeriod: { value: { unit: 'month', amount: -1 } } }), paging: paging() },
         }),
       );
-    function open(urlSearch: Record<string, unknown>) {
+    function open(
+      urlSearch: Record<string, unknown>,
+      { periods, lifetime }: { periods?: readonly (readonly ['startDate', 'endDate'])[]; lifetime?: Lifetime } = {},
+    ) {
       const navigations: unknown[] = [];
-      const queries: unknown[] = [];
+      const queries: { startDate: unknown; endDate: unknown }[] = [];
       const definition = periodSearch();
+      let url = urlSearch;
+      const within = lifetime === undefined
+        ? wrapper
+        : ({ children }: { children: ReactNode }) => wrapper({ children: <LifetimeProvider lifetime={lifetime}>{children}</LifetimeProvider> });
       const hook = renderHook(
         () =>
           useList({
             definition,
-            urlSearch,
+            urlSearch: url,
             navigate: (next) => navigations.push(next),
             query: (full) => {
               queries.push({ startDate: full.startDate, endDate: full.endDate });
               return { queryKey: ['rows', full], queryFn: async () => ({ rows: [], total: 0 }) };
             },
             rowId: (row: { id: string }) => row.id,
+            ...(periods === undefined ? {} : { periods }),
           }),
-        { wrapper },
+        { wrapper: within },
       );
-      return { ...hook, navigations, queries };
+      /** 주소가 바뀐 것처럼 다시 그린다(메뉴·[목록] 등 바깥에서 온 이동). */
+      const go = (next: Record<string, unknown>) => {
+        url = next;
+        hook.rerender();
+      };
+      return { ...hook, navigations, queries, go };
     }
+
+    describe('자정을 지난 뒤', () => {
+      it('바깥 이동으로 검색 조건이 바뀌면(메뉴로 다시 들어옴) 오늘 기준 기본 기간을 쓴다', () => {
+        today = '2026-12-08';
+        const { result, go } = open({ period: 'all' });
+        today = '2026-12-09';
+        go({});
+        expect(result.current.criteria).toMatchObject({ startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+
+      it('같은 주소의 새 방문(같은 메뉴를 다시 누름)도 오늘 기준이다', () => {
+        today = '2026-12-08';
+        const lifetime = createLifetime();
+        const { result, rerender } = open({}, { lifetime });
+        today = '2026-12-09';
+        act(() => {
+          lifetime.leave();
+          lifetime.arrive();
+        });
+        rerender();
+        expect(result.current.criteria).toMatchObject({ startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+
+      it('검색 제출과 초기화는 오늘 기준 기본 기간으로 조회한다', () => {
+        today = '2026-12-08';
+        const submitted = open({});
+        today = '2026-12-09';
+        act(() => submitted.result.current.submit());
+        expect(submitted.queries.at(-1)).toEqual({ startDate: '2026-11-09', endDate: '2026-12-09' });
+
+        today = '2026-12-08';
+        const reset = open({});
+        today = '2026-12-09';
+        act(() => reset.result.current.reset());
+        expect(reset.queries.at(-1)).toEqual({ startDate: '2026-11-09', endDate: '2026-12-09' });
+      });
+    });
+
+    it('초안 기간 이름을 직접 준 화면(periods)도 한쪽 날짜만 넣고 제출하면 기간만 기본 기간으로 돌린다', () => {
+      today = '2026-12-08';
+      const { result, navigations } = open({ period: 'all' }, { periods: [['startDate', 'endDate']] });
+      act(() => result.current.patchDraft({ startDate: '2026-11-20', period: 'range' }));
+      act(() => result.current.submit());
+      expect(navigations.at(-1)).toEqual({});
+    });
 
     it('기본 기간으로 들어오면 날짜를 계산해 보이고, 같은 화면은 자정을 지나도 처음 날짜를 쓴다', () => {
       today = '2026-12-08';

@@ -763,6 +763,8 @@ describe('연장 제한 시간(extendTimeoutMs)', () => {
     await vi.advanceTimersByTimeAsync(1);
     const result = await pending;
     expect(result).toMatchObject({ kind: 'failed', failure: { kind: 'timeout' } });
+    // 연장은 데이터 쓰기가 아니라 반영 여부 미확정(resultUnknown) 안내 대상이 아니다.
+    expect(result.kind === 'failed' && (result.failure as RequestFailure).resultUnknown).toBe(false);
     expect(requestExtend.mock.calls[0]![0].aborted).toBe(true);
     expect(idle.state().extending).toBe(false);
     late.resolve(grantIn(10 * policy.durationMs));
