@@ -8,6 +8,8 @@ export interface ChoiceProps {
     readonly onValueChange: (value: ChoiceValue) => void;
     readonly multiple?: boolean;
     readonly appearance?: 'vertical' | 'horizontal' | 'dropdown' | 'menu' | 'search';
+    /** 선택지가 빈 배열일 때 목록 자리·열린 목록에 보이는 안내. 없으면 그리지 않는다(검색은 messages.empty가 앞선다). */
+    readonly emptyMessage?: string;
     readonly label: string;
     readonly allLabel?: string;
     readonly placeholder?: string;

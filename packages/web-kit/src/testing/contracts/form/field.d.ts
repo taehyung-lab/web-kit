@@ -15,11 +15,13 @@ export declare function FieldFeedback({ id, message, describedBy, errorClassName
     readonly children: (control: FieldControlProps, error: ReactNode) => ReactNode;
 }): ReactNode;
 /** 단일 입력/묶음 라벨과 설명 위치를 유지하면서 공통 오류 슬롯으로 연결한다. */
-export declare function FieldFrame({ id, label, required, description, descriptionPosition, labelTarget, message, classes, children, }: {
+export declare function FieldFrame({ id, label, required, description, notice, descriptionPosition, labelTarget, message, classes, children, }: {
     readonly id: string;
     readonly label: string;
     readonly required: boolean;
     readonly description?: string;
+    /** 칸 아래 안내(설명 뒤·오류 앞, aria-describedby 포함). */
+    readonly notice?: string;
     readonly descriptionPosition?: "afterLabel" | "afterControl";
     readonly labelTarget?: "control" | "group";
     readonly message?: string;
@@ -28,6 +30,7 @@ export declare function FieldFrame({ id, label, required, description, descripti
         readonly label: string;
         readonly required: string;
         readonly description: string;
+        readonly notice?: string;
         readonly error: string;
     };
     readonly children: (control: FieldControlProps, labelId: string) => ReactNode;

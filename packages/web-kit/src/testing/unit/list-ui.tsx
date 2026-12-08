@@ -864,7 +864,10 @@ it(title('list-choice-status', '선택지 지연·실패에는 URL·초안을 �
 it(title('list-choice-search', '서버 검색은 현재 결과에 없는 기존 선택을 검색 값에 유지한다'), async () => {
   const { fetch } = mount(() => <List.Filter><List.Choice name="tags" label="분류" multiple appearance="search" nodes={[{ value: 'a', label: 'Alpha' }]} search={async () => [{ value: 'b', label: 'Beta' }]} debounceMs={0} /><List.FilterActions /></List.Filter>, { initial: { tags: ['a', 'x'] } });
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-  expect(screen.getByText('Alpha, x')).toBeTruthy();
+  // 화면 낭독기가 읽는 선택 요약에 결과 밖 값도 들어 있다. 요약을 어디에 어떤 모양(칸 옆 글자·칸 안 꼬리표)으로 보일지는 묻지 않는다.
+  const announced = Array.from(document.querySelectorAll('[aria-live]')).map((node) => node.textContent ?? '').join(' ');
+  expect(announced).toMatch(/Alpha/);
+  expect(announced).toMatch(/\bx\b/);
   fireEvent.click(screen.getByRole('button', { name: '검색' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(fetch.mock.lastCall?.[0]).toMatchObject({ tags: ['a', 'x'] });

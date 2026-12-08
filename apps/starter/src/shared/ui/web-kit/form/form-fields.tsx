@@ -2,14 +2,18 @@
 import {
   useFormFieldBinding,
   useFormChoiceBinding,
+  useFormArrayAddIssue,
   formTextBinding,
   useOptionsRetryFocus,
   formFileBinding,
   FormArrayField,
+  type FormArrayAddIssue,
   type FormArrayRows,
   type FormFileValue,
 } from '@boosterlab/web-kit/form';
-import { Choice as ChoiceInput, type ChoiceProps } from '../choice';
+import { treeLeaves } from '@boosterlab/web-kit';
+import { useStore } from '@tanstack/react-form';
+import { Choice as ChoiceInput, type ChoiceNode, type ChoiceProps } from '../choice';
 import {
   useEffect,
   useState,
@@ -32,8 +36,15 @@ export interface FormFieldProps {
   readonly name: string;
   readonly label: string;
   readonly description?: string;
+  /** 칸 아래 안내. 설명 뒤·오류 앞에 보이고 입력의 aria-describedby에 들어간다. 입력을 무효로 표시하지 않는다. */
+  readonly notice?: string;
   /** 고칠 수 없는 칸. 오류도 숨긴다. */
   readonly disabled?: boolean;
+  /**
+   * 표 머리·줄 제목이 이미 칸 이름을 보이면 true. 라벨은 화면에서 숨기고 화면 낭독기에만 남긴다.
+   * 칸 이름(접근 이름)·필수·설명·안내·오류 연결은 그대로다. 옆 칸과 높이를 맞추는 배치는 프로젝트가 정한다.
+   */
+  readonly labelHidden?: boolean;
 }
 
 /** 입력을 바꿔 끼울 때 render 함수가 받는 연결. 값·검증·오류·focus id는 키트가 맡는다. */
@@ -50,7 +61,9 @@ export function Field<V = unknown>({
   name,
   label,
   description,
+  notice,
   disabled = false,
+  labelHidden = false,
   labelTarget = 'control',
   children,
 }: FormFieldProps & {
@@ -60,6 +73,8 @@ export function Field<V = unknown>({
 }) {
   const { editor, formatError } = useFormFieldContext();
   const binding = useFormFieldBinding(editor, name, disabled);
+  // 줄 추가를 거절한 칸이면(Form.Array checkAdd) 그 문구가 칸 오류 자리에 선다.
+  const addIssue = useFormArrayAddIssue(name);
   const isRequired = binding.required;
   if (!binding.visible) return null;
   return (
@@ -69,10 +84,15 @@ export function Field<V = unknown>({
           id={editor.fieldId(name)}
           label={label}
           description={description}
+          notice={notice}
           required={isRequired}
           labelTarget={labelTarget}
-          message={disabled ? undefined : formatError(field.state.meta.errors)}
-          classes={fieldClasses}
+          message={
+            disabled
+              ? undefined
+              : formatError(addIssue === undefined ? field.state.meta.errors : [addIssue])
+          }
+          classes={labelHidden ? hiddenLabelFieldClasses : fieldClasses}
         >
           {(control, labelId) =>
             children(
@@ -148,10 +168,32 @@ function FocusAfterRetry({
   return null;
 }
 
-/** 폼 검증·필수 표시·오류 초점을 같은 선택 입력에 연결한다. */
+/**
+ * 칸 값 중 준비된 전체 선택지(nodes)에 없는 값의 수. 저장 폼은 그 값을 표시·검증·제출에서 빼므로(useFormChoiceBinding)
+ * 앱 문구(choiceCleared)가 있으면 칸 아래에 알린다. 받는 중·실패·서버 검색이면 nodes가 없어 0이다.
+ */
+function useMissingChoiceCount(name: string, nodes: readonly ChoiceNode[] | undefined): number {
+  const { editor } = useFormFieldContext();
+  const value = useStore(editor.form.store, () => editor.form.getFieldValue(name as never));
+  if (nodes === undefined) return 0;
+  const known = new Set(treeLeaves(nodes));
+  const values = Array.isArray(value)
+    ? value
+    : value === undefined || value === null || value === ''
+      ? []
+      : [value];
+  return values.filter((item) => !known.has(String(item))).length;
+}
+
+/**
+ * 폼 검증·필수 표시·오류 초점을 같은 선택 입력에 연결한다. 전체 선택지(nodes)가 준비되면 그 밖의 값은 표시·제출에서 빼고,
+ * 앱 문구(choiceCleared)가 있으면 칸 아래에 뺀 수를 알린다. 빈 선택지는 앱 기본 빈 안내(noOptions, 칸의 emptyMessage가 앞섬)를 보인다.
+ */
 export function Choice({
   name,
   description,
+  notice,
+  labelHidden,
   status = 'ready',
   onRetry,
   ...props
@@ -160,19 +202,19 @@ export function Choice({
     readonly status?: OptionsStatus;
     readonly onRetry?: () => void;
   }) {
-  const { editor } = useFormFieldContext();
-  useFormChoiceBinding(
-    editor,
-    name,
-    status === 'ready' && props.search === undefined ? props.nodes : undefined
-  );
+  const { editor, copy } = useFormFieldContext();
+  const fullNodes = status === 'ready' && props.search === undefined ? props.nodes : undefined;
+  useFormChoiceBinding(editor, name, fullNodes);
+  const missing = useMissingChoiceCount(name, fullNodes);
   const retry = useOptionsRetryFocus(onRetry);
   return (
     <Field<ChoiceProps['value']>
       name={name}
       label={props.label}
       description={description}
+      notice={notice ?? (missing > 0 ? copy.choiceCleared?.(missing) : undefined)}
       disabled={props.disabled}
+      labelHidden={labelHidden}
       labelTarget={status === 'ready' ? 'control' : 'group'}
     >
       {({ value, change, blur, ...control }, labelId) => {
@@ -180,6 +222,7 @@ export function Choice({
           return (
             <>
               <ChoiceInput
+                emptyMessage={copy.noOptions}
                 {...props}
                 {...control}
                 value={value}
@@ -212,6 +255,7 @@ export function Text({
   autoComplete,
   autoFocus,
   inputMode,
+  acceptEdit,
   maxLength,
   showCount = false,
   onKeyDown,
@@ -232,6 +276,11 @@ export function Text({
   readonly autoComplete?: string;
   readonly autoFocus?: boolean;
   readonly inputMode?: 'numeric' | 'decimal' | 'text' | 'tel' | 'email';
+  /**
+   * 타이핑·붙여넣기·삭제로 만들어진 다음 글자를 폼에 반영할지 정한다(false면 반영하지 않고 칸은 이전 값을 보인다).
+   * 예: 숫자만 받는 칸 `(next) => /^\d*$/.test(next)`. 무엇을 받을지는 프로젝트 값이고, 저장 검증은 schema가 맡는다.
+   */
+  readonly acceptEdit?: (next: string) => boolean;
   readonly maxLength?: number;
   readonly showCount?: boolean;
   readonly onKeyDown?: (event: KeyboardEvent) => void;
@@ -260,7 +309,7 @@ export function Text({
               onBlur={blur}
               onChange={(event) => {
                 const next = event.target.value;
-                textBinding.change(next);
+                if (acceptEdit?.(next) !== false) textBinding.change(next);
               }}
             />
             {showCount && maxLength !== undefined ? (
@@ -325,6 +374,8 @@ export type OptionsStatus = 'ready' | 'loading' | { readonly failure: unknown };
 /**
  * 문자열 값 하나 고르기. 빈 선택지(placeholder)는 값이 비었을 때만 둔다(필수 선택을 고른 뒤 다시 비우는 길을 두지 않는다).
  * onChange는 사용자가 고른 직후에만 부른다. 원본 교체로 바뀐 값에는 부르지 않는다. 함께 비울 칸은 useSaveForm의 clearOnChange로 선언한다.
+ * Form.Choice와 같은 규칙: 준비된 선택지(status 'ready')에 없는 문자열 값은 빈 칸으로 보이고 검증·제출에서 빠지며(원본 값은 남는다),
+ * 앱 문구(choiceCleared)가 있으면 칸 아래에 알린다. 받는 중·실패 동안은 값을 그대로 둔다. 빈 선택지는 열린 목록에 빈 안내를 보인다.
  */
 export function Select({
   options,
@@ -343,12 +394,25 @@ export function Select({
   /** 입력 칸 자체의 크기·모양(기본 클래스 뒤에 합친다). 라벨·오류·접근성 연결은 바꾸지 않는다. */
   readonly controlClassName?: string;
 }) {
-  const { copy } = useFormFieldContext();
+  const { editor, copy } = useFormFieldContext();
   const retry = useOptionsRetryFocus(onRetry);
+  // 문자열 값만 선택지에 맞춰 정리한다(값 타입이 다른 칸은 손대지 않는다).
+  const stringValue = useStore(
+    editor.form.store,
+    () => typeof editor.form.getFieldValue(field.name as never) === 'string'
+  );
+  const fullNodes = status === 'ready' && stringValue ? options : undefined;
+  useFormChoiceBinding(editor, field.name, fullNodes, '');
+  const missing = useMissingChoiceCount(field.name, fullNodes);
   return (
-    <Field<unknown> {...field} labelTarget={status === 'ready' ? 'control' : 'group'}>
+    <Field<unknown>
+      {...field}
+      notice={field.notice ?? (missing > 0 ? copy.choiceCleared?.(missing) : undefined)}
+      labelTarget={status === 'ready' ? 'control' : 'group'}
+    >
       {({ value, change, blur, ...control }, labelId) => {
-        const selected = value === null || value === undefined ? '' : String(value);
+        // 준비된 선택지에 없는 값은 빈 칸으로 보인다(제출에서도 빠진다).
+        const selected = value === null || value === undefined || missing > 0 ? '' : String(value);
         if (status !== 'ready') {
           return (
             <OptionsState
@@ -376,6 +440,7 @@ export function Select({
             value={selected}
             options={options}
             placeholder={placeholder ?? copy.choose}
+            emptyMessage={copy.noOptions}
             onBlur={blur}
             onValueChange={(next) => change(next, () => onChange?.(next))}
           />
@@ -398,6 +463,7 @@ function SelectControl({
   value,
   options,
   placeholder,
+  emptyMessage,
   onBlur,
   onValueChange,
 }: {
@@ -409,6 +475,7 @@ function SelectControl({
   readonly value: string;
   readonly options: readonly { readonly value: string; readonly label: string }[];
   readonly placeholder: string;
+  readonly emptyMessage: string;
   readonly onBlur: () => void;
   readonly onValueChange: (value: string) => void;
 }) {
@@ -422,6 +489,7 @@ function SelectControl({
       disabled={disabled}
       options={options}
       placeholder={placeholder}
+      emptyMessage={emptyMessage}
       value={value === '' ? null : value}
       open={open}
       onOpenChange={(next) => {
@@ -440,7 +508,9 @@ function SelectControl({
 export function Checkbox({
   onChange,
   ...field
-}: FormFieldProps & { readonly onChange?: (checked: boolean) => void }) {
+}: Omit<FormFieldProps, 'notice' | 'labelHidden'> & {
+  readonly onChange?: (checked: boolean) => void;
+}) {
   const { editor, formatError } = useFormFieldContext();
   const binding = useFormFieldBinding(editor, field.name, field.disabled === true);
   const id = editor.fieldId(field.name);
@@ -529,24 +599,52 @@ export function FileField({ accept, ...field }: FormFieldProps & { readonly acce
     </Field>
   );
 }
-/** 줄을 늘리고 줄이는 배열 입력(FormArrayField)을 이 폼에 연결한다. 줄의 모양과 문구는 children이 그린다. */
+/**
+ * 줄을 늘리고 줄이는 배열 입력(FormArrayField)을 이 폼에 연결한다. 줄의 모양과 문구는 children이 그린다.
+ * `add`를 주면 [추가] 버튼은 `rows.add`를 쓴다(상한·추가 전 검사 checkAdd·거절 칸 오류와 초점·새 줄 첫 입력칸 초점은 키트가 맡는다).
+ * 줄 안 글자 칸의 Enter는 앱 설정(FormDefaults arrayRowEnter)을 따른다. 'add'면 줄들을 감싼 요소가 그 Enter를 받는다.
+ */
 export function ArrayField({
   name,
   minItems,
   maxItems,
+  add,
+  checkAdd,
   children,
 }: {
   readonly name: string;
   readonly minItems?: number;
   readonly maxItems?: number;
+  /** 새 줄 하나를 끝에 더하는 일(예: `() => appendRow(editor.form, name, 빈줄())`). */
+  readonly add?: () => unknown;
+  /** 추가 전 업무 검사. 거절이면 오류를 보일 칸과 문구를 돌려준다. */
+  readonly checkAdd?: (items: readonly never[]) => FormArrayAddIssue | undefined;
   readonly children: (rows: FormArrayRows<never>) => ReactNode;
 }) {
-  const { editor } = useFormFieldContext();
+  const { editor, arrayRowEnter } = useFormFieldContext();
   const binding = useFormFieldBinding(editor, name);
   if (!binding.visible) return null;
   return (
-    <FormArrayField form={editor.form} name={name as never} minItems={minItems} maxItems={maxItems}>
-      {children as unknown as (rows: FormArrayRows<unknown>) => ReactNode}
+    <FormArrayField
+      form={editor.form}
+      name={name as never}
+      minItems={minItems}
+      maxItems={maxItems}
+      add={add}
+      checkAdd={checkAdd as never}
+      rowEnter={arrayRowEnter}
+    >
+      {(rows: FormArrayRows<unknown>) => {
+        const content = (children as unknown as (rows: FormArrayRows<unknown>) => ReactNode)(rows);
+        // 새 줄 초점 범위와 'add' 정책의 Enter가 필요할 때만 감싼다(그 밖의 배열은 DOM을 바꾸지 않는다).
+        return add === undefined && arrayRowEnter !== 'add' ? (
+          content
+        ) : (
+          <div data-slot="form-array" className="contents" {...rows.scope}>
+            {content}
+          </div>
+        );
+      }}
     </FormArrayField>
   );
 }
@@ -556,7 +654,10 @@ const fieldClasses = {
   label: 'flex items-center gap-1 text-sm leading-none font-medium',
   required: 'text-destructive',
   description: 'text-sm text-muted-foreground',
+  notice: 'text-sm text-muted-foreground',
   error: 'text-sm text-destructive',
 };
+// labelHidden 칸: 라벨은 화면 낭독기에만 남는다(접근 이름 유지).
+const hiddenLabelFieldClasses = { ...fieldClasses, label: 'sr-only' };
 const countClass = 'text-right text-xs text-muted-foreground';
 const optionsStateClass = 'flex min-h-8 flex-wrap items-center gap-2 text-sm';

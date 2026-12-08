@@ -42,6 +42,11 @@ export type { ChoiceValue };
 /** 동작 입력(값·트리·검색·접근성)은 패키지의 ChoiceBindingOptions가 소유하고, 여기서는 모양 선택만 더한다. */
 export interface ChoiceProps extends ChoiceBindingOptions {
   readonly appearance?: 'vertical' | 'horizontal' | 'dropdown' | 'menu' | 'search';
+  /**
+   * 선택지(nodes)가 빈 배열일 때 목록 자리(세로·가로)·열린 목록(드롭다운·메뉴·검색)에 보이는 안내. 없으면 아무것도 그리지 않는다
+   * (검색 모양은 `messages.empty`가 앞서고 둘 다 없으면 키트 기본 문구). Form.Choice는 앱 기본 문구(messages.noOptions)를 넘긴다.
+   */
+  readonly emptyMessage?: string;
 }
 
 /**
@@ -171,6 +176,12 @@ export function Choice(props: ChoiceProps) {
         {props.clearLabel}
       </Button>
     ) : null;
+  const empty =
+    nodes.length === 0 && props.emptyMessage !== undefined ? (
+      <p role="status" className="text-sm text-muted-foreground">
+        {props.emptyMessage}
+      </p>
+    ) : null;
   const list = (
     <ul
       className={
@@ -184,7 +195,7 @@ export function Choice(props: ChoiceProps) {
     </ul>
   );
   // 단일 선택은 라디오 묶음 하나로 같은 칸의 라디오만 서로 배타가 된다(id를 묶음 이름으로 쓴다).
-  const tree = (
+  const tree = empty ?? (
     <>
       {clear === null ? null : <div>{clear}</div>}
       {multiple ? (
@@ -278,7 +289,9 @@ export function Choice(props: ChoiceProps) {
               </Button>
             </div>
           )}
-          <ComboboxEmpty>{props.messages?.empty ?? '선택지가 없습니다.'}</ComboboxEmpty>
+          <ComboboxEmpty>
+            {props.messages?.empty ?? props.emptyMessage ?? '선택지가 없습니다.'}
+          </ComboboxEmpty>
           <ComboboxList>
             {grouped
               ? (group: LeafGroup) => (
@@ -357,7 +370,13 @@ export function Choice(props: ChoiceProps) {
               {props.clearLabel}
             </DropdownMenuItem>
           )}
-          {nodes.map(menu)}
+          {nodes.length === 0 && props.emptyMessage !== undefined ? (
+            <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
+              {props.emptyMessage}
+            </p>
+          ) : (
+            nodes.map(menu)
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     );

@@ -3,7 +3,7 @@ import { type ChoiceProps } from '../ui/choice';
 import type { NavigateOptions } from '@tanstack/react-router';
 import type { AnyFormApi, DeepKeys, DeepValue } from '@tanstack/react-form';
 import { type FormHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
-import { type FormArrayRows } from '@boosterlab/web-kit/form';
+import { type FormArrayAddIssue, type FormArrayRowEnter, type FormArrayRows } from '@boosterlab/web-kit/form';
 import { type FieldControlProps } from './field';
 import type { FormFileValue } from '@boosterlab/web-kit/form';
 import { type SaveFormEditor } from '@boosterlab/web-kit/form';
@@ -61,6 +61,10 @@ export interface FormMessages {
     readonly referenceTitle: (count: number) => string;
     /** 참조 정리 확인창의 진행 버튼. */
     readonly referenceConfirm: string;
+    /** 준비된 선택지가 빈 배열일 때 열린 목록·목록 자리에 보이는 안내. 칸의 `emptyMessage`가 앞선다. */
+    readonly noOptions: string;
+    /** 선택 칸 값 중 준비된 전체 선택지에 없어 표시·제출에서 뺀 값의 수를 칸 아래에 알리는 문구. 없으면 알리지 않는다. */
+    readonly choiceCleared?: (count: number) => string;
 }
 /** 키트가 제공하는 한국어 폼 문구. 한국어 앱은 이 값을 FormDefaults에 그대로 넘긴다(공급이 없으면 한국어로 떨어지지 않고 오류가 난다). */
 export declare const defaultFormMessages: FormMessages;
@@ -75,6 +79,8 @@ export interface FormDefaultsValue {
     readonly messages: FormMessages;
     readonly formatError?: FormatFieldError;
     readonly renderFailure?: RenderFormFailure;
+    /** 배열 줄 안 글자 칸 Enter의 뜻. 'submit'(기본)은 폼 제출, 'add'는 그 배열의 [추가]다. */
+    readonly arrayRowEnter?: FormArrayRowEnter;
 }
 /**
  * 앱 맨 위에 한 번 두고 폼 기본 문구 전체·칸 오류 해소·실패 문구를 넘긴다. 이 아래 모든 `<Form>`이 이 값을 쓴다.
@@ -135,8 +141,12 @@ export interface FormFieldProps {
     readonly name: string;
     readonly label: string;
     readonly description?: string;
+    /** 칸 아래 안내. 설명 뒤·오류 앞에 보이고 입력의 aria-describedby에 들어간다. */
+    readonly notice?: string;
     /** 고칠 수 없는 칸. 오류도 숨긴다. */
     readonly disabled?: boolean;
+    /** 라벨을 화면에서 숨기고 화면 낭독기에만 남긴다. 접근 이름·설명·안내·오류 연결은 그대로다. */
+    readonly labelHidden?: boolean;
 }
 /** 입력을 바꿔 끼울 때 render 함수가 받는 연결. 값·검증·오류·focus id는 키트가 맡는다. */
 export interface FormControl<V = unknown> extends FieldControlProps {
@@ -148,13 +158,13 @@ export interface FormControl<V = unknown> extends FieldControlProps {
     readonly 'aria-required': boolean;
 }
 /** 라벨·필수 별표·설명·오류·aria를 칸 하나에 연결하고 입력은 children이 그린다(F5: 입력을 바꿔도 검증은 남는다). */
-declare function Field<V = unknown>({ name, label, description, disabled, labelTarget, children, }: FormFieldProps & {
+declare function Field<V = unknown>({ name, label, description, notice, disabled, labelHidden, labelTarget, children, }: FormFieldProps & {
     /** 입력이 라벨 요소로 이름 지을 수 없는 묶음이면 'group'. */
     readonly labelTarget?: 'control' | 'group';
     readonly children: (control: FormControl<V>, labelId: string) => ReactNode;
 }): import("react").JSX.Element | null;
 /** 폼 검증·필수 표시·오류 초점을 같은 선택 입력에 연결한다. */
-declare function Choice({ name, description, status, onRetry, ...props }: FormFieldProps & Omit<ChoiceProps, 'value' | 'onValueChange'> & {
+declare function Choice({ name, description, notice, labelHidden, status, onRetry, ...props }: FormFieldProps & Omit<ChoiceProps, 'value' | 'onValueChange'> & {
     readonly status?: OptionsStatus;
     readonly onRetry?: () => void;
 }): import("react").JSX.Element;
@@ -162,12 +172,14 @@ declare function Choice({ name, description, status, onRetry, ...props }: FormFi
  * 한 줄 문자열 입력. maxLength는 길어지는 편집만 거부한다(한글 조합 커밋이 maxLength를 넘겨도 꼬리를 자르지 않고 받지 않는다).
  * 서버가 준 초과 초기값은 줄이는 편집을 막지 않는다. showCount면 글자 수를 보인다.
  */
-declare function Text({ type, placeholder, autoComplete, autoFocus, inputMode, maxLength, showCount, onKeyDown, ...field }: FormFieldProps & {
+declare function Text({ type, placeholder, autoComplete, autoFocus, inputMode, acceptEdit, maxLength, showCount, onKeyDown, ...field }: FormFieldProps & {
     readonly type?: 'text' | 'email' | 'password' | 'tel' | 'date' | 'time' | 'number' | 'url' | 'search';
     readonly placeholder?: string;
     readonly autoComplete?: string;
     readonly autoFocus?: boolean;
     readonly inputMode?: 'numeric' | 'decimal' | 'text' | 'tel' | 'email';
+    /** 다음 글자를 폼에 반영할지 정한다(false면 반영하지 않는다). */
+    readonly acceptEdit?: (next: string) => boolean;
     readonly maxLength?: number;
     readonly showCount?: boolean;
     readonly onKeyDown?: (event: KeyboardEvent) => void;
@@ -198,7 +210,7 @@ declare function Select({ options, placeholder, status, onRetry, onChange, ...fi
     readonly onChange?: (value: string) => void;
 }): import("react").JSX.Element;
 /** boolean 값 하나. 라벨이 체크박스 옆에 붙는다. onChange는 사용자가 바꾼 직후에만 부른다. */
-declare function Checkbox({ onChange, ...field }: FormFieldProps & {
+declare function Checkbox({ onChange, ...field }: Omit<FormFieldProps, 'notice' | 'labelHidden'> & {
     readonly onChange?: (checked: boolean) => void;
 }): import("react").JSX.Element | null;
 /**
@@ -210,10 +222,14 @@ declare function FileField({ accept, ...field }: FormFieldProps & {
     readonly accept?: string;
 }): import("react").JSX.Element;
 /** 줄을 늘리고 줄이는 배열 입력(FormArrayField)을 이 폼에 연결한다. 줄의 모양과 문구는 children이 그린다. */
-declare function ArrayField({ name, minItems, maxItems, children, }: {
+declare function ArrayField({ name, minItems, maxItems, add, checkAdd, children, }: {
     readonly name: string;
     readonly minItems?: number;
     readonly maxItems?: number;
+    /** 새 줄 하나를 끝에 더하는 일. [추가](rows.add)와 'add' 정책의 줄 안 Enter가 쓴다. */
+    readonly add?: () => unknown;
+    /** 추가 전 업무 검사. 거절이면 오류를 보일 칸과 문구. */
+    readonly checkAdd?: (items: readonly never[]) => FormArrayAddIssue | undefined;
     readonly children: (rows: FormArrayRows<never>) => ReactNode;
 }): import("react").JSX.Element | null;
 /**
@@ -334,6 +350,8 @@ export type TypedForm<T> = typeof FormRoot & {
         readonly name: K;
         readonly minItems?: number;
         readonly maxItems?: number;
+        readonly add?: () => unknown;
+        readonly checkAdd?: (items: readonly (DeepValue<T, K> extends readonly (infer Item)[] ? Item : never)[]) => FormArrayAddIssue | undefined;
         readonly children: (rows: FormArrayRows<DeepValue<T, K> extends readonly (infer Item)[] ? Item : never>) => ReactNode;
     }) => ReactNode;
     readonly Section: typeof Section;
