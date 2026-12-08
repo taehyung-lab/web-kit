@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "12.0.0-rc.10",
-  "sourceRef": "v12.0.0-rc.10",
-  "sourceCommit": "96e46337953c5fecc04a7d4ed5f207673d9347f7",
+  "version": "12.0.0-rc.11",
+  "sourceRef": "v12.0.0-rc.11",
+  "sourceCommit": "1e3b592c668c29c502af38a3bc34b8f52d5d6324",
   "sourceWorkingTree": "clean",
   "shadcn": "4.19.1",
   "method": "shadcn@4.19.1 add; installation recorded after review",
@@ -301,7 +301,7 @@
     },
     {
       "name": "list",
-      "artifactHash": "4bd83febf1d3fbc4b28002410e92ade9d93d68a002cffe2937586584059d8dd5",
+      "artifactHash": "ffb1db7a0afa49b6810cf6d6b986cf81c30a85131c794d50659e4d33b8b71183",
       "files": [
         {
           "source": "packages/ui-registry/src/list.tsx",
@@ -314,8 +314,8 @@
           "source": "packages/ui-registry/checks/list-ui.test.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/checks/list-ui.test.tsx",
           "installed": "src/shared/ui/web-kit/checks/list-ui.test.tsx",
-          "sourceHash": "e4a6d165ac3ac1bdd295f5ac1d7971c5530c0abfbcd09b3a95efdaafdb9fa69b",
-          "installedHash": "e4a6d165ac3ac1bdd295f5ac1d7971c5530c0abfbcd09b3a95efdaafdb9fa69b"
+          "sourceHash": "eb3858dead0a49428e6358dd3fb927ad225fa53c983314d274d2e72e297f45c3",
+          "installedHash": "eb3858dead0a49428e6358dd3fb927ad225fa53c983314d274d2e72e297f45c3"
         },
         {
           "source": "packages/ui-registry/src/list/list-context.tsx",
@@ -328,8 +328,8 @@
           "source": "packages/ui-registry/src/list/list-filters.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/list/list-filters.tsx",
           "installed": "src/shared/ui/web-kit/list/list-filters.tsx",
-          "sourceHash": "16aad9358ae15aa54bdcfaed86ea85f9393e9674149dd431bfa4c123ac27064c",
-          "installedHash": "420345674f5d64612e7613ed19eb6ce05a025c70f39eff3a7408df849d731ae0"
+          "sourceHash": "a223450a2f5bc28f3ac9d55fd83fdc3c0c95c1df6d9155bd1f0d1d80796c80e9",
+          "installedHash": "ef2cc6e819f29ef51bb35b238b6c441d713412391131cd03b956329d684948fc"
         },
         {
           "source": "packages/ui-registry/src/list/list-results.tsx",
