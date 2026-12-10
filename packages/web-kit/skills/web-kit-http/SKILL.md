@@ -139,6 +139,13 @@ Spring 봉투 서버는 `/http`의 `springEnvelope(results)`를 `response`에 �
 
 BoosterLab 백엔드를 쓰는 프로젝트는 공통 결과 코드(2000·2100·2110·2210·2220·4001~4004·4102·4103·4300·4301·5100)를 직접 옮겨 적지 않고 `/booster-backend`의 선택 부품을 쓴다. `createResultCodeTable(boosterResultRows((name) => 문구키))`가 행을 만들고, `boosterReissueEndCodes((name) => 문구키)`가 `createSession`의 `reissueEnd.codes`가 된다. `BOOSTER_RESULT.NOT_EXIST` 같은 이름으로 `RequestFailure.code`를 비교한다. 이름별 문구 키·세부 코드(`data.code`)·번역 문구·화면 표시는 프로젝트가 정하며, 같은 결과 코드(세부 코드 없음 포함)도 업무마다 다르게 보일 수 있다. 프로젝트가 행을 더하거나 바꿀 때는 같은 `(status, code)` 중복을 표 생성이 거절한다. 다른 서버는 이 입구를 쓰지 않는다.
 
+같은 입구의 실패 상태는 "세부 코드 → 결과 코드 → HTTP 상태" 순서로 문구를 고르는 장치다. 세부 코드의 값·상태 이름·번역 문구는 프로젝트가 표로 넘긴다.
+- `springEnvelope(table, { detailCode: boosterDetailCode })`: 응답 본문 `data.code`(비어 있지 않은 문자열)를 실패의 `detailCode`로 싣는다.
+- `boosterFailureStates([{ status, result, detail, state, messageKey }])`: 프로젝트의 실패 상태 표. HTTP 상태·결과 코드·세부 코드(`detail: null`은 세부 코드 없음)가 모두 같은 줄만 맞는다. 같은 세 값을 두 번 선언하면 거절한다. 응답 없음·반영 미확정·실패가 아닌 값은 어느 줄에도 맞지 않는다. 상태는 실패의 종류(kind)·결과 코드 문구를 바꾸지 않는다(403 + 세부 코드도 forbidden이다).
+- `stateOf(failure)`: 맞는 줄의 상태 이름. 화면의 다음 동작(칸 연결·다시 보내기·이동)은 이 이름으로 고른다.
+- `forRequest(rows)`: 같은 세 값이 이 요청에서는 다른 사실을 말할 때 그 요청의 표. 요청의 줄이 같은 세 값의 공통 줄보다 앞서고, 공통 표는 바뀌지 않는다. 상태는 요청을 선언하는 자리에서 정하고, 화면이 문구만 바꿔 다른 사실을 덮지 않는다.
+- `messageKeyOf(failure, { place, otherwise })`: 자리 문구(`place[상태]`) → 상태 기본 문구 → 결과 코드 문구(`failure.messageKey`) → `otherwise`(프로젝트의 HTTP 상태·연결 종류 문구) 순서다. 반영 미확정·응답 없음은 바로 `otherwise`다. `place`는 그 표의 상태 이름만 받는다(타입 오류).
+
 요청은 실제 데이터 타입을 넘기는 `http.requestData<T>` 또는 메타도 받는 `requestWithResponse<T>`를 쓴다. 생성된 Spring 봉투 타입을 받는 orval mutator는 같은 `/http` 입구의 `SpringEnvelopeData<T>`로 타입을 고른 뒤 `http.requestData<SpringEnvelopeData<T>>(config, options)`로 연결한다. 일반 데이터의 `data` 속성은 `requestData`가 그대로 보존한다.
 
 사용자 정의 `response.read`는 성공 값 또는 `RequestFailure`를 반환한다. 응답 형식이 잘못되어도 실패 값을 반환하며 예외를 던지지 않는다. 키트는 반환된 실패의 상태 코드와 요청 식별자를 실제 HTTP 응답 값으로 맞추므로 응답 본문이 재발급 여부를 바꿀 수 없다.
