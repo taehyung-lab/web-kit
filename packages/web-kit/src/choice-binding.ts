@@ -86,6 +86,11 @@ function useChoiceSearch(props: ChoiceBindingOptions, text: string) {
   return { ...state, nodes: hasSearch ? state.nodes : props.nodes, retry: () => retry((value) => value + 1) };
 }
 
+/** leaf마다 요약에 쓸 이름: summaryLabel, 없으면 label. */
+function summaryNames(nodes: readonly ChoiceNode[]): { value: string; name: string }[] {
+  return nodes.flatMap((node) => (node.children ? summaryNames(node.children) : [{ value: node.value, name: node.summaryLabel ?? node.label }]));
+}
+
 /** 모든 선택 표현이 같은 값·검색·요약·삼상태 연결을 사용한다. */
 export function useChoiceBinding(props: ChoiceBindingOptions) {
   const { nodes, value, onValueChange, disabled, label } = props;
@@ -96,7 +101,8 @@ export function useChoiceBinding(props: ChoiceBindingOptions) {
   const effective = props.search === undefined ? normalizeChoiceValue(value, nodes) : value;
   const selected = Array.isArray(effective) ? effective : typeof effective === 'string' ? [effective] : [];
   const names = useRef(new Map<string, string>());
-  for (const item of [...treeLeafNodes(nodes), ...treeLeafNodes(result.nodes)]) names.current.set(item.value, item.label);
+  // 고른 값의 요약 이름. 검색 결과가 바뀌어도 이미 고른 값의 이름은 남긴다.
+  for (const item of [...summaryNames(nodes), ...summaryNames(result.nodes)]) names.current.set(item.value, item.name);
   const summary =
     props.unrestricted === true && props.multiple === true && props.allLabel !== undefined
       ? props.allLabel

@@ -77,7 +77,8 @@
       "G032",
       "G033",
       "G034",
-      "choice-escape-keeps"
+      "choice-escape-keeps",
+      "choice-summary-label"
     ],
     "connections": [
       "choice.test.tsx"
