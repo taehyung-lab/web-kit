@@ -1,5 +1,14 @@
 # 시험판에서 옮겨 오기
 
+## 12.0.0-rc.14
+
+`/booster-backend`에 실패 상태가 더해졌다(선택, 결정 0016). 기존 동작은 바뀌지 않는다. BoosterLab 백엔드를 쓰는 프로젝트가 세부 코드(`data.code`) 판정을 옮길 때만 아래를 따른다.
+
+- 직접 만든 `data.code` 읽기 규칙을 `springEnvelope(table, { detailCode: boosterDetailCode })`로 바꾼다.
+- 결과 코드 목록 × 세부 코드 목록으로 비교하던 판정(선언하지 않은 교차 조합까지 맞다고 본다)을 `boosterFailureStates([{ status, result, detail, state, messageKey }])` 한 표로 옮긴다. HTTP 상태도 열쇠라 403으로 오는 세부 코드도 선언할 수 있다.
+- 같은 응답이 요청마다 다른 사실이면 그 요청을 선언하는 자리에서 `states.forRequest([...])`로 상태를 정한다. 화면이 문구만 바꿔 덮지 않는다.
+- 화면은 `stateOf`로 다음 동작을, `messageKeyOf(failure, { place, otherwise })`로 문구를 고른다(자리 문구 → 상태 기본 문구 → 결과 코드 문구 → `otherwise`). 상태는 실패의 종류를 바꾸지 않으므로 403 처리(권한 창 등)는 그대로 kind로 갈린다.
+
 ## 12.0.0-rc.13
 
 소비 프로젝트가 registry 복사본에 직접 만들던 공통 동작(배열 줄 추가·Enter, 실패 뒤 버튼, 폼 칸 접근성·선택지 정리)을 원본으로 옮기고, 서버 선택지 칸의 주소 처리를 키트가 맡는다. registry `form`·`dialog`·`list`·`choice`를 갱신하고 복사본의 같은 수정은 지운다. 새 동작 대부분은 앱이 선언할 때만 켜진다(`arrayRowEnter`, `canSendAgain`, 빈 다중 목록 필터의 `allLabel` 요약). 선언 없이 바뀌는 것: `Form.Select`의 선택지 밖 값 정리, 필수 문구 `noOptions`, `List.FilterDetails` 안 칸은 처음 펼칠 때 그림(접힌 칸을 찾던 검사는 먼저 펼친다), 이미 `List.Choice`(다중)에 `allLabel`을 주던 목록 필터는 빈 값 요약이 이름 나열에서 그 글자로 바뀜, 일괄 확인창은 같은 실패·결과 불명 문구를 한 번만 보임.
