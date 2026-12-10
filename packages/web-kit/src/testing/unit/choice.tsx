@@ -206,7 +206,9 @@ it(title('choice-summary-label', '목록은 leaf의 label을, 닫힌 칸 요약�
   expect(screen.queryByRole('checkbox', { name: '[시즌] 주말권' })).toBeNull();
   dropdown.unmount();
   render(<Harness appearance="search" multiple nodes={grouped} value={['a']} />);
-  expect(screen.getByText('[시즌] 주말권')).toBeTruthy();
+  // 검색 모양은 고른 값을 칸 옆 글자·칸 안 꼬리표 등으로 보일 수 있어, 배치와 무관한 낭독 영역(aria-live)을 본다.
+  const announced = Array.from(document.querySelectorAll('[aria-live]')).map((node) => node.textContent ?? '').join(' ');
+  expect(announced).toContain('[시즌] 주말권');
   fireEvent.click(screen.getByRole('button', { name: '선택' }));
   expect(await screen.findAllByRole('option', { name: '주말권' })).toHaveLength(2);
 });
