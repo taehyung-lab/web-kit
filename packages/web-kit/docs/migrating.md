@@ -1,5 +1,14 @@
 # 시험판에서 옮겨 오기
 
+## 12.0.0-rc.15
+
+`/booster-backend`에 실패 상태가 더해졌다(선택, 결정 0016). 기존 동작은 바뀌지 않는다. BoosterLab 백엔드를 쓰는 프로젝트가 세부 코드(`data.code`) 판정을 옮길 때만 아래를 따른다.
+
+- 직접 만든 `data.code` 읽기 규칙을 `springEnvelope(table, { detailCode: boosterDetailCode })`로 바꾼다.
+- 결과 코드 목록 × 세부 코드 목록으로 비교하던 판정(선언하지 않은 교차 조합까지 맞다고 본다)을 `boosterFailureStates([{ status, result, detail, state, messageKey }])` 한 표로 옮긴다. HTTP 상태도 열쇠라 403으로 오는 세부 코드도 선언할 수 있다.
+- 같은 응답이 요청마다 다른 사실이면 그 요청을 선언하는 자리에서 `states.forRequest([...])`로 상태를 정한다. 화면이 문구만 바꿔 덮지 않는다.
+- 화면은 `stateOf`로 다음 동작을, `messageKeyOf(failure, { place, otherwise })`로 문구를 고른다(자리 문구 → 상태 기본 문구 → 결과 코드 문구 → `otherwise`). 상태는 실패의 종류를 바꾸지 않으므로 403 처리(권한 창 등)는 그대로 kind로 갈린다.
+
 ## 12.0.0-rc.14
 
 선택 칸 leaf에 `summaryLabel`(선택)을 더한다. 펼친 목록은 `label`을, 닫힌 칸 요약과 선택 칩은 `summaryLabel`(없으면 `label`)을 보인다. 가지 제목 아래에서는 짧은 이름으로 충분하지만 닫힌 칸에서는 어느 가지인지 함께 보여야 할 때 준다. 주지 않으면 동작이 같으므로 옮길 일은 없다. registry 복사본은 바뀌지 않는다.
