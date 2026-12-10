@@ -1,6 +1,13 @@
 // 파일 책임: 트리의 leaf 순서로 선택 상태와 다음 선택값을 계산한다.
 export type CheckboxTreeNode<T extends string = string> =
-  | { readonly value: T; readonly label: string; readonly children?: undefined }
+  | {
+      readonly value: T;
+      /** 목록에 보이는 이름. */
+      readonly label: string;
+      /** 고른 뒤 닫힌 칸 요약·선택 칩에 보일 이름. 가지 제목 밖에서도 구분돼야 할 때 준다. 없으면 label. */
+      readonly summaryLabel?: string;
+      readonly children?: undefined;
+    }
   | {
       readonly label: string;
       readonly children: readonly CheckboxTreeNode<T>[];

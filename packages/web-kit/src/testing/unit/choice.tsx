@@ -191,6 +191,25 @@ it(title('G031', '함수 객체만 바뀌는 렌더는 진행 요청을 보존�
   expect(screen.getByText('Current')).toBeTruthy();
   expect(screen.queryByText('Previous')).toBeNull();
 });
+it(title('choice-summary-label', '목록은 leaf의 label을, 닫힌 칸 요약과 선택 칩은 summaryLabel(없으면 label)을 보인다'), async () => {
+  // 가지 제목 아래에서는 이름만으로 충분하지만, 닫힌 칸에서는 어느 가지인지 함께 보여야 하는 선택지.
+  const grouped = [
+    { label: '시즌', children: [{ value: 'a', label: '주말권', summaryLabel: '[시즌] 주말권' }] },
+    { label: '종일', children: [{ value: 'b', label: '주말권', summaryLabel: '[종일] 주말권' }] },
+    { value: 'c', label: 'Gamma' },
+  ];
+  const dropdown = render(<Harness appearance="dropdown" multiple nodes={grouped} value={['a', 'b', 'c']} />);
+  expect(screen.getByRole('button', { name: '선택' }).textContent).toBe('[시즌] 주말권, [종일] 주말권, Gamma');
+  fireEvent.click(screen.getByRole('button', { name: '선택' }));
+  // 펼친 목록은 가지 제목 아래 label만 보인다.
+  expect(await screen.findAllByRole('checkbox', { name: '주말권' })).toHaveLength(2);
+  expect(screen.queryByRole('checkbox', { name: '[시즌] 주말권' })).toBeNull();
+  dropdown.unmount();
+  render(<Harness appearance="search" multiple nodes={grouped} value={['a']} />);
+  expect(screen.getByText('[시즌] 주말권')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '선택' }));
+  expect(await screen.findAllByRole('option', { name: '주말권' })).toHaveLength(2);
+});
 it(title('G032', '해제 이름을 명시한 단일 칸은 다른 값에 손대지 않고 비울 수 있다'), () => {
   render(<Harness clearLabel="전체 분류" />);
   fireEvent.click(screen.getByRole('radio', { name: 'Beta' }));
