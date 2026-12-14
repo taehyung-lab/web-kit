@@ -356,3 +356,17 @@ it('대상 전환과 재진입은 같은 내용이어도 새로 확인하고 늦
   expect(shown()).toBe('pending');
   await expectShown('toBe', 'missing:not-found:entry');
 });
+
+it('이전 방문에 데이터 없이 실패해도 첫 성공을 요구하면 재진입 시 요청을 시작한다', async () => {
+  const qc = client();
+  qc.setDefaultOptions({ queries: { retry: false, retryOnMount: false } });
+  const view = render(
+    <ConfirmedDetail id={1} fetch={async () => { throw new RequestFailure({ kind: 'network' }); }} />,
+    { wrapper: wrap(qc) },
+  );
+  await expectShown('toBe', 'failed:network');
+  view.unmount();
+  render(<ConfirmedDetail id={1} fetch={async (id) => ({ id, name: 'A' })} />, { wrapper: wrap(qc) });
+  expect(qc.isFetching()).toBe(1);
+  await expectShown('toBe', 'ready:A:idle:none');
+});

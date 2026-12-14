@@ -68,7 +68,8 @@ export function useRecord<TQueryFnData, TError = unknown, TData = TQueryFnData, 
   const wasReady = !waiting && readyFor.current !== undefined && Object.is(readyFor.current.identity, identity);
   const query = useQuery({
     ...options,
-    ...(requireFresh ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
+    // 캐시가 남은 경우와 데이터 없이 실패한 경우 모두 이번 진입의 요청을 시작한다.
+    ...(requireFresh ? { staleTime: 0, refetchOnMount: 'always' as const, retryOnMount: true } : {}),
     ...(declaration?.progress === 'page' ? { meta: { ...options.meta, ...PAGE_QUERY_META } } : {}),
     // 마지막으로 준비된 내용이 같은 식별일 때만(언어 등 key의 나머지만 바뀜) 이전 내용을 이어 보인다.
     // 다른 식별의 내용은 다시 그려져도 보이지 않는다. 화면이 넘긴 값은 쓰지 않는다.
