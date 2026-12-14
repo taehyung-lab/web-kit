@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "version": "12.0.0-rc.17",
-  "sourceRef": "v12.0.0-rc.17",
-  "sourceCommit": "8eeeba35c82f7cbeb10d6af57f82a3ea24bcbf48",
-  "sourceWorkingTree": "modified; fingerprints identify the candidate",
+  "version": "12.0.0-rc.18",
+  "sourceRef": "v12.0.0-rc.18",
+  "sourceCommit": "3d6440792677e004dd097b211eca44114647e319",
+  "sourceWorkingTree": "clean",
   "shadcn": "4.19.1",
   "method": "shadcn@4.19.1 add; installation recorded after review",
   "componentsHash": "7a33830cda235f6d2eecae7871d31a4e8d598f333545e705cdf6dfb79cbd0d2d",
