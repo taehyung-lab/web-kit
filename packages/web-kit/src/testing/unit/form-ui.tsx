@@ -675,7 +675,7 @@ it(title('G111', '앱 기본 문구만 공급한 영어 앱의 폼은 문구 pro
   const english: Contract0.FormMessages = {
     saveFailed: 'Could not save.', completionFailed: 'Saved, but the next step failed.', retry: 'Retry', loading: 'Loading', optionsFailed: 'Could not load options.',
     choose: 'Choose', submit: 'Save', cancel: 'Back', confirmTitle: 'Save this?', confirm: 'Save now', savedTitle: 'Saved.', savedConfirm: 'Done',
-    saving: 'Saving', removeFile: 'Remove file', count: (current, max) => `${current} of ${max}`, sectionErrors: (count) => `${count} errors`,
+    removeFile: 'Remove file', count: (current, max) => `${current} of ${max}`, sectionErrors: (count) => `${count} errors`,
     referenceTitle: (count) => `Used in ${count} places. Clean up?`, referenceConfirm: 'Clean up', noOptions: 'No options.',
   };
   // 프로젝트의 번역 참조('i18n:' 표식)를 그 앱 언어로 해소한다. 무엇으로 번역할지는 프로젝트가 정한다.
@@ -683,7 +683,7 @@ it(title('G111', '앱 기본 문구만 공급한 영어 앱의 폼은 문구 pro
   const formatError = (errors: readonly unknown[]) =>
     errors.map((error) => references.resolve(error, (key) => `Translated ${key}`)).find((text) => text !== undefined);
   const EnglishApp = ({ children }: { readonly children: ReactNode }) => (
-    <copy.DialogDefaults labels={{ close: 'Close', confirm: 'OK', cancel: 'Dismiss', pending: 'Working' }}>
+    <copy.DialogDefaults labels={{ close: 'Close', confirm: 'OK', cancel: 'Dismiss' }}>
       <copy.FormDefaults messages={english} formatError={formatError} renderFailure={(_failure, place) => (place === 'save' ? 'App could not save.' : undefined)}>
         {children}
       </copy.FormDefaults>

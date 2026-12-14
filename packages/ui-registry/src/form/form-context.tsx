@@ -21,8 +21,6 @@ export interface FormMessages {
   readonly confirm: string;
   readonly savedTitle: string;
   readonly savedConfirm: string;
-  /** 저장 중 진행 표시를 화면 낭독기가 읽는 문구. */
-  readonly saving: string;
   readonly removeFile: string;
   readonly count: (current: number, max: number) => string;
   /** 접힌 구역 머리글의 오류 수를 화면 낭독기가 읽는 문구. */
@@ -54,7 +52,6 @@ export const defaultFormMessages: FormMessages = {
   confirm: '저장',
   savedTitle: '저장되었습니다.',
   savedConfirm: '확인',
-  saving: '저장 중입니다.',
   removeFile: '파일 삭제',
   count: (current: number, max: number) => `${current}/${max}`,
   sectionErrors: (count: number) => `오류 ${count}개`,

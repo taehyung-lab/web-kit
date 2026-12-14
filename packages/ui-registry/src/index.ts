@@ -11,7 +11,7 @@ export {
   type DialogLabels,
   type DialogProps,
 } from './dialog';
-export { Pending } from './pending';
+export { ButtonProgress, Pending } from './pending';
 export { FullPageProgress, type FullPageProgressMessages } from './full-page-progress';
 
 export {

@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, ConfirmDialog, Dialog } from '../dialog';
-import { Pending } from '../pending';
+import { ButtonProgress } from '../pending';
 import {
   errorClass,
   useFormContext,
@@ -151,7 +151,7 @@ export function Failure({ className }: { readonly className?: string }) {
 /**
  * 저장 버튼. 저장 중·확인 대기·완료 처리 중에는 aria-disabled로 잠근다. disabled로 바꾸면 포커스가 본문으로 떨어져
  * 확인창을 닫은 뒤 돌아올 자리가 사라지고, 열린 직후 Tab이 창 밖에서 시작한다.
- * 저장 요청·완료 처리가 진행 중이면 버튼 바로 뒤에 진행 표시(문구는 화면 낭독기용 `messages.saving`)를 둔다.
+ * 저장 요청·완료 처리가 진행 중이면 저장 버튼 안 글자 앞에 스피너를 둔다(낭독용 문구는 키트가 정하지 않는다).
  * 등록·수정 폼(`useSaveForm({ progress })`)은 화면 전체 진행 덮개가 대신하므로 그리지 않는다(사용자 결정 2026-10-28, 결정 0007 진행 덮개).
  */
 export function Submit({
@@ -166,12 +166,9 @@ export function Submit({
   const { editor, copy, submitOrigin } = useFormContext();
   const binding = useFormSubmitBinding(editor, submitOrigin, mode);
   return (
-    <>
-      <Button {...binding.buttonProps} className={cn(lockedClass, className)}>
-        {children ?? copy.submit}
-      </Button>
-      {binding.pending ? <Pending label={copy.saving} /> : null}
-    </>
+    <Button {...binding.buttonProps} className={cn(lockedClass, className)}>
+      <ButtonProgress pending={binding.pending}>{children ?? copy.submit}</ButtonProgress>
+    </Button>
   );
 }
 
@@ -216,7 +213,6 @@ export function Confirm({ title, confirmLabel, cancelLabel, body }: FormConfirmC
     <ConfirmDialog
       open={open}
       pending={editor.isSaving}
-      pendingLabel={copy.saving}
       returnFocus={submitOrigin}
       title={title ?? copy.confirmTitle}
       confirmLabel={confirmLabel ?? copy.confirm}
@@ -246,7 +242,6 @@ export function Saved({ title, confirmLabel, body }: FormSavedContent) {
       key={attempt}
       open={editor.acknowledge && stage.kind === 'saved'}
       pending={stage.kind === 'saved' && stage.completing}
-      pendingLabel={copy.saving}
       title={title ?? copy.savedTitle}
       confirmLabel={confirmLabel ?? copy.savedConfirm}
       onConfirm={() => void editor.complete()}

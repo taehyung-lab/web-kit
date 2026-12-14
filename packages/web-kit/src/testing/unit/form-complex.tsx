@@ -416,12 +416,12 @@ it(title('G048', 'C7 저장 중 다른 파일로 바꾸면 늦은 성공이 덮�
 
 // ─── 저장 중 표시 ────────────────────────────────────────────────────────────
 
-it(title('G049', 'C9 저장 중에는 저장·취소 버튼이 잠기고 그 옆에 진행 표시(화면 낭독기 문구)가 보이며, 끝나면 사라진다'), async () => {
+it(title('G049', 'C9 저장 중에는 저장·취소 버튼이 잠기고 저장 버튼 안 글자 앞에 스피너가 보이며(접근성 이름은 그대로), 끝나면 사라진다'), async () => {
   const pending = deferred();
   function Editor() {
     const editor = useSaveForm({ schema: outerSchema, source: { id: 1, values: { title: 'T', keys: '' } }, save: () => pending.promise });
     return (
-      <O editor={editor} messages={{ saving: '저장하는 중' }}>
+      <O editor={editor}>
         <O.Text name="title" label="제목" />
         <O.Submit />
         <O.Cancel>취소</O.Cancel>
@@ -429,20 +429,23 @@ it(title('G049', 'C9 저장 중에는 저장·취소 버튼이 잠기고 그 옆
     );
   }
   await mount(() => <Editor />);
+  const save = screen.getByRole('button', { name: '저장' });
+  expect(save.querySelector('[data-icon="inline-start"]')).toBeNull();
+  await act(async () => fireEvent.click(save));
+  // 진행 표시는 저장 버튼 안 글자 앞 스피너뿐이다: 상태 영역·숨김 문구는 없고 버튼 이름도 그대로다(키트는 문구를 정하지 않는다).
+  expect(save.querySelector('[data-icon="inline-start"]')).not.toBeNull();
+  expect(save.textContent).toBe('저장');
   expect(screen.queryByRole('status')).toBeNull();
-  await act(async () => fireEvent.click(screen.getByText('저장')));
-  const status = screen.getByRole('status');
-  expect(status.getAttribute('data-slot')).toBe('pending');
-  expect(within(status).getByText('저장하는 중').className).toBe('sr-only');
-  expect(screen.getByText('저장').getAttribute('aria-disabled')).toBe('true');
+  expect(screen.getByRole('button', { name: '저장' })).toBe(save);
+  expect(save.getAttribute('aria-disabled')).toBe('true');
   expect(screen.getByText('취소').getAttribute('aria-disabled')).toBe('true');
-  expect(status.previousElementSibling).toBe(screen.getByText('저장'));
+  expect(screen.getByText('취소').querySelector('[data-icon="inline-start"]')).toBeNull();
   await act(async () => pending.resolve());
-  await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
-  expect(screen.getByText('저장').getAttribute('aria-disabled')).toBeNull();
+  await waitFor(() => expect(save.querySelector('[data-icon="inline-start"]')).toBeNull());
+  expect(save.getAttribute('aria-disabled')).toBeNull();
 });
 
-it(title('G050', 'C9 저장 확인창으로 저장하는 동안에는 확인창 버튼 옆에 같은 진행 표시가 보인다'), async () => {
+it(title('G050', 'C9 저장 확인창으로 저장하는 동안에는 확인창 실행 버튼 안 글자 앞에 같은 스피너가 보인다'), async () => {
   const pending = deferred();
   function Editor() {
     const editor = useSaveForm({ schema: outerSchema, source: { id: 1, values: { title: 'T', keys: '' } }, confirm: true, save: () => pending.promise });
@@ -455,10 +458,12 @@ it(title('G050', 'C9 저장 확인창으로 저장하는 동안에는 확인창 
   await mount(() => <Editor />);
   fireEvent.click(screen.getByText('저장'));
   const confirm = await screen.findByRole('alertdialog');
+  const run = within(confirm).getByRole('button', { name: '저장' });
+  expect(run.querySelector('[data-icon="inline-start"]')).toBeNull();
+  await act(async () => fireEvent.click(run));
+  expect(run.querySelector('[data-icon="inline-start"]')).not.toBeNull();
   expect(within(confirm).queryByRole('status')).toBeNull();
-  await act(async () => fireEvent.click(within(confirm).getByRole('button', { name: '저장' })));
-  expect(within(confirm).getByRole('status').getAttribute('data-slot')).toBe('pending');
-  expect(within(confirm).getByText('저장 중입니다.').className).toBe('sr-only');
+  expect(within(confirm).getByRole('button', { name: '저장' })).toBe(run);
   await act(async () => pending.resolve());
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 });

@@ -14,7 +14,7 @@ import {
 import { cn } from 'cn';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AlertDialog, ConfirmDialog, useCanSendAgain } from '../dialog';
-import { Pending } from '../pending';
+import { ButtonProgress } from '../pending';
 import { SelectBox } from '../select-box';
 import {
   defaultMessages,
@@ -85,6 +85,7 @@ function useBulkPresentation(
   return {
     disabled: binding.locked || (!alertMode && binding.unavailable !== undefined),
     alerted,
+    refusalText: alerted === undefined ? refusalText : undefined,
     errorText:
       alerted !== undefined
         ? null
@@ -144,6 +145,7 @@ function BulkConfirm({
   onCancel,
   body,
   errorText,
+  refusalText,
   recovery,
   reloadLabel,
   unknownMessage,
@@ -160,7 +162,10 @@ function BulkConfirm({
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
   readonly body: ReactNode;
+  /** 확인창 안에 보이는 실패·거절 문구. 요청이 나간 뒤 실패는 확인창 안에만 남는다. */
   readonly errorText: ReactNode | null;
+  /** 확인창이 닫혀 있을 때 버튼 옆에 보이는 요청 전 거절(inline 방식) 문구. 실패는 여기에 쓰지 않는다. */
+  readonly refusalText?: ReactNode | null;
   readonly recovery?: { readonly pending: boolean; readonly run: () => Promise<void> };
   readonly reloadLabel: string;
   readonly unknownMessage: string;
@@ -207,14 +212,13 @@ function BulkConfirm({
         <div role="alert">
           {unknownText === null ? null : <p>{unknownText}</p>}
           <Button type="button" disabled={recovery.pending} onClick={() => void recovery.run()}>
-            {reloadLabel}
+            <ButtonProgress pending={recovery.pending}>{reloadLabel}</ButtonProgress>
           </Button>
-          {recovery.pending ? <Pending label={reloadLabel} /> : null}
         </div>
       )}
-      {!open && errorText !== null && (
+      {!open && refusalText != null && (
         <p role="alert" className="text-sm text-destructive">
-          {errorText}
+          {refusalText}
         </p>
       )}
     </>
@@ -283,6 +287,7 @@ function BulkAction<T>({
             : (confirmMessage?.(pending.ids) ?? `${pending.ids.length}${copy.items}`)
         }
         errorText={shown.errorText}
+        refusalText={shown.refusalText}
         recovery={recovery}
         reloadLabel={copy.reload ?? defaultMessages.reload}
         unknownMessage={copy.resultUnknown ?? defaultMessages.resultUnknown}
@@ -419,6 +424,7 @@ function BulkSelectAction<V extends string, T = unknown>({
               `${optionLabel}: ${pending.ids.length}${copy.items}`)
         }
         errorText={shown.errorText}
+        refusalText={shown.refusalText}
         recovery={recovery}
         reloadLabel={copy.reload ?? defaultMessages.reload}
         unknownMessage={copy.resultUnknown ?? defaultMessages.resultUnknown}
@@ -442,7 +448,7 @@ function Download({
   readonly kinds?: readonly DownloadKind[];
   readonly label?: string;
 } & { readonly model?: ListModel }) {
-  const { copy, renderFailure, refusal } = useListContext(explicitModel);
+  const { copy, refusal } = useListContext(explicitModel);
   const {
     kind,
     locked,
@@ -456,10 +462,6 @@ function Download({
   const blocked = locked || (refusal !== 'alert' && unavailable !== undefined);
   const kindLabel = (value: DownloadKind) =>
     value === 'all' ? copy.downloadAll : copy.downloadSelected;
-  const custom =
-    control.state.kind === 'failed' ? renderFailure(control.state.failure, 'download') : null;
-  const failure =
-    control.state.kind !== 'failed' ? null : custom === undefined ? copy.downloadFailed : custom;
   const running = control.state.kind === 'running';
   return (
     <span className="inline-flex flex-wrap items-center gap-2" aria-busy={running || undefined}>
@@ -474,7 +476,7 @@ function Download({
         ]}
       />
       <Button type="button" variant="outline" disabled={blocked} onClick={start}>
-        {label ?? copy.download}
+        <ButtonProgress pending={running}>{label ?? copy.download}</ButtonProgress>
       </Button>
       <RefusalAlert
         message={
@@ -487,13 +489,6 @@ function Download({
         title={copy.refusalTitle}
         onConfirm={dismiss}
       />
-      {/* 진행 중에는 종류·버튼을 잠그고 옆에 로딩 표시만 둔다. 문구는 화면 낭독기에만 읽힌다. */}
-      {running && <Pending label={copy.downloading} />}
-      {failure !== null && (
-        <span role="alert" className="text-sm text-destructive">
-          {failure}
-        </span>
-      )}
     </span>
   );
 }

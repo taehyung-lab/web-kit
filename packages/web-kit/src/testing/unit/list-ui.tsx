@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it as baseIt, vi } from 'vitest';
 import { z } from 'zod';
 import { createLifetime, LifetimeProvider, type Lifetime } from '../../lifetime';
@@ -10,14 +9,13 @@ import { useListDownload, type DownloadTarget } from '../../list/list-download';
 import type * as Contract0 from '../contracts/list-ui';
 import { connectSearch, defineSearch, type SearchDefinition } from '../../search/fields';
 import { arrayKeywordCodec, dateRange, definePolicy, listSearch, paging } from '../../search/list-search';
-import type * as Contract2 from '../contracts/ui';
 import { useList, type ListPage } from '../../list/use-list';
 import { RequestFailure } from '../../failure';
 import { conformanceTitle, type ConformanceTarget } from '../target.mjs';
 import { dialogDefaultsWrapper, renderUnder, type DialogDefaultsParts } from '../copy-defaults';
 type ListColumn<T> = Contract0.ListColumn<T>;
 /** 소비처가 넘긴 실제 복사본으로 list-ui 보장 전체를 등록한다. */
-export function checkListUiConformance({ List, useListField, Pending, ...copy }: { List: typeof Contract0.List; useListField: typeof Contract0.useListField; Pending: typeof Contract2.Pending } & DialogDefaultsParts, target: ConformanceTarget) {
+export function checkListUiConformance({ List, useListField, ...copy }: { List: typeof Contract0.List; useListField: typeof Contract0.useListField } & DialogDefaultsParts, target: ConformanceTarget) {
   const render = renderUnder(dialogDefaultsWrapper(copy));
   const it = baseIt;
   const title = (id: string, label: string) => conformanceTitle(id, target, label);
@@ -661,16 +659,14 @@ it(title('G103', '다운로드: 누른 순간의 확정 조건·선택을 고정
   await waitFor(() => expect(targets).toHaveLength(1));
   expect(targets[0]).toEqual({ kind: 'all', criteria: expect.objectContaining({ keywords: [] }) });
   expect(button.disabled).toBe(true);
-  // 진행 중: 종류·버튼 잠금, 옆에는 로딩 표시만(문구는 화면 낭독기용).
+  // 진행 중: 종류·버튼 잠금, 진행 표시는 버튼 안 글자 앞 스피너뿐이다(상태 영역·숨김 문구·버튼 옆 영역 없음, 버튼 이름 그대로).
   expect(kind.hasAttribute('disabled')).toBe(true);
-  const progress = screen.getByRole('status');
-  expect(progress.getAttribute('data-slot')).toBe('pending');
-  expect(progress.textContent).toBe('다운로드 중입니다.');
-  expect(progress.querySelector('.sr-only')?.textContent).toBe('다운로드 중입니다.');
-  // 공개 부품 /ui Pending과 같은 표시다(프로젝트가 버튼 옆 진행 표시를 그릴 때 쓰는 그 부품).
-  expect(progress.outerHTML).toBe(renderToStaticMarkup(<Pending label="다운로드 중입니다." />));
-  await act(async () => finish());
+  expect(button.querySelector('[data-icon="inline-start"]')).not.toBeNull();
+  expect(button.textContent).toBe('다운로드');
   expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.getByRole('button', { name: '다운로드' })).toBe(button);
+  await act(async () => finish());
+  expect(button.querySelector('[data-icon="inline-start"]')).toBeNull();
   expect(kind.hasAttribute('disabled')).toBe(false);
   fireEvent.click(screen.getAllByRole('checkbox', { name: '행 선택' })[1]!);
   await chooseOption(kind, '선택 다운로드');
@@ -681,9 +677,11 @@ it(title('G103', '다운로드: 누른 순간의 확정 조건·선택을 고정
   await act(async () => finish());
 });
 
-it(title('G104', '다운로드 실패는 원인을 남기고 종류를 바꾸면 지운다'), async () => {
+it(title('G104', '다운로드 실패는 control.state에 원인을 남기고 버튼 옆에는 표시하지 않으며 종류를 바꾸면 지운다'), async () => {
+  let latest: { readonly kind: string } = { kind: 'idle' };
   function DownloadPart() {
     const control = useListDownload(model, { run: async () => Promise.reject(new Error('boom')) });
+    latest = control.state;
     return <List.Download control={control} />;
   }
   mount(() => (
@@ -697,9 +695,11 @@ it(title('G104', '다운로드 실패는 원인을 남기고 종류를 바꾸면
   await screen.findByText('a');
   await chooseOption(screen.getByRole('combobox', { name: '다운로드 종류' }), '전체 다운로드');
   fireEvent.click(screen.getByRole('button', { name: '다운로드' }));
-  expect((await screen.findByRole('alert')).textContent).toContain('다운로드하지 못했습니다');
-  await chooseOption(screen.getByRole('combobox', { name: '다운로드 종류' }), '선택 다운로드');
+  await waitFor(() => expect(latest.kind).toBe('failed'));
   expect(screen.queryByRole('alert')).toBeNull();
+  expect(document.body.textContent).not.toContain('다운로드하지 못했습니다');
+  await chooseOption(screen.getByRole('combobox', { name: '다운로드 종류' }), '선택 다운로드');
+  expect(latest.kind).not.toBe('failed');
 });
 
 it(title('G105', '필수 필터는 별표·aria와 안내를 연결하며 검색 버튼은 초점을 받을 수 있고 요청은 차단한다'), async () => {
