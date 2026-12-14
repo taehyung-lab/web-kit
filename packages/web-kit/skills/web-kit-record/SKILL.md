@@ -12,6 +12,7 @@ description: 상세·수정 원본 같은 단건 조회의 대기·없음·실�
 ## 화면 선언
 
 - `useRecord(queryOptions, identity)`: queryOptions와 레코드 식별을 넘긴다. 식별은 queryKey의 나머지(언어 등)와 구분된다. 상태 판정은 그 화면 flow 안의 이 한 곳에서만 하고, 화면은 flow가 준 상태만 그리며 raw query를 다시 읽지 않는다.
+- 이번 진입에서 서버가 확인한 내용으로만 다음 동작을 시작할 때는 세 번째 인자에 `{ initialData: 'require-fresh' }`를 준다. 조회 가능한 옵션을 쓴다(비활성·정적 조회 제외). 식별이 바뀌거나 다시 열면 캐시 유효 시간과 재진입 설정보다 새 조회를 우선한다. 직전에 데이터 없이 실패했고 `retryOnMount: false`여도 다시 요청한다. 일시 정지·취소·직접 쓴 캐시는 성공으로 치지 않는다. 첫 실패는 재시도할 수 있고, 첫 성공 뒤에는 일반 갱신 규칙을 따른다.
 - 페이지 진입 조회(상세·수정 원본)면 `useRecord(queryOptions, identity, { progress: 'page' })`로 선언한다. 보일 내용이 없고 조회 중인 동안만 앱 셸의 화면 전체 진행 덮개(registry `blocking-progress`와 `/progress`의 진행 연결, web-kit-form 「화면 전체 진행 덮개」)가 덮는다. 언어 전환·재조회(내용 있음)·실패·취소는 덮지 않는다. 대화창 안 조회는 선언하지 않는다.
 - route에는 기본 loader를 두지 않는다([web-kit-structure](../web-kit-structure/SKILL.md) 「route 파일」). 미리 받기가 꼭 필요하면 이유를 남긴 구조 예외로 두고, 같은 queryOptions로 미리 받기만 한다: 기다리지 않고 실패를 삼키는 `void queryClient.query(options).catch(() => undefined)`(설치된 Query에서 `prefetchQuery`는 deprecated). `ensureQueryData`처럼 실패를 던지는 호출은 loader가 판정하게 되므로 쓰지 않는다. 기다리면 실패가 캐시에 남아 화면 mount 때 한 번 더 요청한다. 진입 대기 표시는 프로젝트가 정한다. 상태 판정은 하지 않는다. 선택지 조회도 같은 원칙이다. 선택지 실패는 그 필드 자리에 보인다.
 
@@ -23,7 +24,7 @@ description: 상세·수정 원본 같은 단건 조회의 대기·없음·실�
   - `failed`: 쓸 수 있는 데이터가 없다.
   - `ready`
 - `ready`에만 갱신 사실이 딸린다(`refreshing`, `failure`, `retry`). 일시적인 재조회 실패는 내용을 지우지 않는다.
-- 식별이 바뀌면 이전 레코드를 보이지 않는다. 식별이 같고 key의 나머지만 바뀌면(언어 전환) 내용을 유지한 채 갱신 중으로 두어 수정 폼 입력이 사라지지 않는다. 같은 식별의 캐시가 있으면 `ready`로 시작한다. 이전 식별의 응답은 적용되지 않는다.
+- 식별이 바뀌면 이전 레코드를 보이지 않는다. 식별이 같고 key의 나머지만 바뀌면(언어 전환) 내용을 유지한 채 갱신 중으로 두어 수정 폼 입력이 사라지지 않는다. 기본 사용에서 같은 식별의 캐시가 있으면 `ready`로 시작한다. 이전 식별의 응답은 적용되지 않는다.
 - 숨김 근거는 이 조회의 실패뿐이다. 보조 선택지·저장·연관 목록의 forbidden은 상세를 숨기지 않는다.
 - 취소는 실패로 보이지 않는다.
 

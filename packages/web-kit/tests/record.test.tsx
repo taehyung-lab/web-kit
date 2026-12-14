@@ -292,3 +292,81 @@ it('R14 식별이 바뀐 뒤 화면이 다시 그려져도 이전 레코드를 �
   view.rerender(<Detail id={2} fetch={fetch} />);
   expect(shown()).toBe('pending');
 });
+
+function ConfirmedDetail({ id, fetch }: { id: number; fetch: Fetcher }) {
+  const state = useRecord(
+    { queryKey: ['item', id], queryFn: () => fetch(id), staleTime: Infinity },
+    id,
+    { initialData: 'require-fresh' },
+  );
+  return <output data-testid="record">{describe(state)}</output>;
+}
+
+it('첫 성공 전에는 캐시·취소·직접 쓴 값으로 열지 않고 실패와 재시도, 성공 뒤 갱신을 구분한다', async () => {
+  const qc = client();
+  const queryKey = ['item', 1];
+  const item = { id: 1, name: 'A' };
+  qc.setQueryData(queryKey, item);
+  let next = deferred<Item>();
+  render(<ConfirmedDetail id={1} fetch={() => next.promise} />, { wrapper: wrap(qc) });
+  expect(shown()).toBe('pending');
+  expect(qc.isFetching()).toBe(1);
+  await act(async () => { await qc.cancelQueries({ queryKey }); });
+  expect(shown()).toBe('pending');
+  act(() => { qc.setQueryData(queryKey, item); });
+  expect(shown()).toBe('pending');
+  const refetch = () => qc.refetchQueries({ queryKey });
+  await act(async () => {
+    const request = refetch();
+    next.reject(new RequestFailure({ kind: 'network' }));
+    await request;
+  });
+  await expectShown('toBe', 'failed:network');
+  next = deferred<Item>();
+  act(() => { void refetch(); });
+  await expectShown('toBe', 'pending');
+  next.resolve(item);
+  await expectShown('toBe', 'ready:A:idle:none');
+  next = deferred<Item>();
+  act(() => { void refetch(); });
+  await expectShown('toBe', 'ready:A:refreshing:none');
+  next.reject(new RequestFailure({ kind: 'server-error' }));
+  await expectShown('toBe', 'ready:A:idle:server-error');
+  next = deferred<Item>();
+  act(() => { void refetch(); });
+  next.reject(new RequestFailure({ kind: 'forbidden', status: 403 }));
+  await expectShown('toBe', 'missing:forbidden:after');
+});
+
+it('대상 전환과 재진입은 같은 내용이어도 새로 확인하고 늦은 응답은 무시한다', async () => {
+  const qc = client();
+  const item = { id: 1, name: 'A' };
+  const late = deferred<Item>();
+  const current = deferred<Item>();
+  const view = render(<ConfirmedDetail id={1} fetch={async () => item} />, { wrapper: wrap(qc) });
+  await expectShown('toBe', 'ready:A:idle:none');
+  view.rerender(<ConfirmedDetail id={2} fetch={() => late.promise} />);
+  view.rerender(<ConfirmedDetail id={1} fetch={() => current.promise} />);
+  await act(async () => { late.resolve({ id: 2, name: 'B' }); });
+  expect(shown()).toBe('pending');
+  current.resolve(item);
+  await expectShown('toBe', 'ready:A:idle:none');
+  view.unmount();
+  render(<ConfirmedDetail id={1} fetch={async () => { throw new RequestFailure({ kind: 'not-found' }); }} />, { wrapper: wrap(qc) });
+  expect(shown()).toBe('pending');
+  await expectShown('toBe', 'missing:not-found:entry');
+});
+
+it('이전 방문에 데이터 없이 실패해도 첫 성공을 요구하면 재진입 시 요청을 시작한다', async () => {
+  const qc = client();
+  qc.setDefaultOptions({ queries: { retry: false, retryOnMount: false } });
+  const view = render(
+    <ConfirmedDetail id={1} fetch={async () => { throw new RequestFailure({ kind: 'network' }); }} />,
+    { wrapper: wrap(qc) },
+  );
+  await expectShown('toBe', 'failed:network');
+  view.unmount();
+  render(<ConfirmedDetail id={1} fetch={async (id) => ({ id, name: 'A' })} />, { wrapper: wrap(qc) });
+  expect(qc.isFetching()).toBe(1);
+  await expectShown('toBe', 'ready:A:idle:none');
+});

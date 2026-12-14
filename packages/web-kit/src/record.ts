@@ -1,6 +1,6 @@
 // 파일 책임: 상세·수정 원본 단건 조회를 네 내용 상태(대기·없음·실패·준비됨)로 판정한다. 화면은 다시 판정하지 않는다.
-import { keepPreviousData, useQuery, type QueryKey, type UseQueryOptions } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { keepPreviousData, useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { isRequestFailure, type RequestFailure } from './failure';
 import { useFullPageProgress } from './full-page-progress';
 import { PAGE_QUERY_META } from './page-query';
@@ -44,29 +44,50 @@ function failureOf(error: unknown): unknown {
 export function useRecord<TQueryFnData, TError = unknown, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey>(
   options: UseQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
   identity: unknown,
-  declaration?: { readonly progress?: 'page' },
+  declaration?: { readonly progress?: 'page'; readonly initialData?: 'require-fresh' },
 ): RecordState<TData> {
+  const requireFresh = declaration?.initialData === 'require-fresh';
+  const client = useQueryClient();
+  const hash = requireFresh ? client.defaultQueryOptions(options).queryHash : undefined;
+
+  // 캐시 쓰기·실패도 조회 결과를 바꿀 수 있다. 이번 식별에서 실제 요청이 성공한 경우만 연다.
+  // useQuery가 조회를 시작하기 전에 구독하고 첫 성공 뒤에는 일반 갱신 규칙을 따른다.
+  const [confirmed, setConfirmed] = useState<{ identity: unknown }>();
+  const waiting = requireFresh && (!confirmed || !Object.is(confirmed.identity, identity));
+  useEffect(() => {
+    if (!waiting || hash === undefined) return;
+    setConfirmed(undefined);
+    return client.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.query.queryHash !== hash) return;
+      if (event.action.type === 'success' && !event.action.manual) setConfirmed({ identity });
+    });
+  }, [client, hash, identity, waiting]);
+
   // 내용이 마지막으로 준비됐던 식별. 이 화면에서 이 식별의 내용이 준비된 적이 있는가를 이것 하나로 본다.
   const readyFor = useRef<{ readonly identity: unknown } | undefined>(undefined);
-  const wasReady = readyFor.current !== undefined && Object.is(readyFor.current.identity, identity);
+  const wasReady = !waiting && readyFor.current !== undefined && Object.is(readyFor.current.identity, identity);
   const query = useQuery({
     ...options,
+    // 캐시가 남은 경우와 데이터 없이 실패한 경우 모두 이번 진입의 요청을 시작한다.
+    ...(requireFresh ? { staleTime: 0, refetchOnMount: 'always' as const, retryOnMount: true } : {}),
     ...(declaration?.progress === 'page' ? { meta: { ...options.meta, ...PAGE_QUERY_META } } : {}),
     // 마지막으로 준비된 내용이 같은 식별일 때만(언어 등 key의 나머지만 바뀜) 이전 내용을 이어 보인다.
     // 다른 식별의 내용은 다시 그려져도 보이지 않는다. 화면이 넘긴 값은 쓰지 않는다.
     placeholderData: wasReady ? keepPreviousData : undefined,
   });
-  const hasData = query.data !== undefined && !query.isPlaceholderData;
+  const hasData = !waiting && query.data !== undefined && !query.isPlaceholderData;
   useEffect(() => {
     if (hasData) readyFor.current = { identity };
   }, [hasData, identity]);
-  useFullPageProgress('loading', declaration?.progress === 'page' && query.data === undefined && query.isFetching);
+  useFullPageProgress('loading', declaration?.progress === 'page' && (waiting || query.data === undefined) && query.isFetching);
   const retry = () => {
     void query.refetch();
   };
+  // 이전 방문의 오류는 이번 조회의 결과가 아니다.
+  if (waiting && (!query.isFetchedAfterMount || query.isFetching)) return { kind: 'pending' };
   if (hidesContent(query.error)) return { kind: 'missing', failure: query.error, wasReady: wasReady || hasData };
   const failure = failureOf(query.error);
-  if (query.data !== undefined) return { kind: 'ready', data: query.data, refresh: { refreshing: query.isFetching, failure, retry } };
+  if (!waiting && query.data !== undefined) return { kind: 'ready', data: query.data, refresh: { refreshing: query.isFetching, failure, retry } };
   if (failure !== undefined) return { kind: 'failed', failure, retry };
   return { kind: 'pending' };
 }
