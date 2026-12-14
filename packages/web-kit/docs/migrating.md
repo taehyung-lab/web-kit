@@ -1,3 +1,12 @@
+## 12.0.0-rc.18
+
+버튼 동작의 진행 표시를 버튼 안으로 옮긴다. 저장·확인창·다운로드·[목록 다시 조회] 버튼이 진행 중이면 그 버튼 안 글자 앞에 스피너만 돈다(`ButtonProgress`). 버튼은 전처럼 잠기고 접근성 이름은 바뀌지 않으며, 낭독용 문구는 프로젝트가 정한다. 다운로드 실패는 `control.state`에만 남고 버튼 옆 문구로 보이지 않으며, 일괄 작업 실패는 확인창 안에만 남는다(요청 전 거절의 `inline` 방식 글은 그대로다). `Pending`은 단독 부품으로 남는다.
+
+- registry `dialog`·`form`·`list`·`pending` 복사본을 새 원본과 비교해 올린다(A/B/C 비교).
+- 쓰지 않게 된 문구 키를 지운다: `ListMessages.downloading`·`downloadFailed`, `FormMessages.saving`, `DialogLabels.pending`(`defaultDialogLabels` 포함), `ConfirmDialog`·`AlertDialog`의 `pendingLabel`. 앱의 `Required<…>` 문구 객체에서도 뺀다. 인증 화면의 `labels.pending`은 다른 용도라 그대로다.
+- 버튼 이름을 정확히 맞춰 찾던 앱 검사는 바꿀 일이 없다. 진행 중에도 이름이 같다.
+- 버튼 옆 진행 표시(`role="status"`)나 다운로드 실패 문구를 보던 앱 검사는 새 요구(스피너가 버튼 안에 있고 버튼이 잠긴다)로 바꾼다.
+
 # 시험판에서 옮겨 오기
 
 ## 12.0.0-rc.17
