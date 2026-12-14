@@ -54,8 +54,6 @@ const defaultMessages = {
   downloadChoose: '선택',
   downloadAll: '전체 다운로드',
   downloadSelected: '선택 다운로드',
-  downloading: '다운로드 중입니다.',
-  downloadFailed: '다운로드하지 못했습니다.',
   chooseValue: '바꿀 값을 먼저 선택해 주세요.',
   /** 아래 셋은 요청 전 거절을 알림 창으로 보일 때(refusal="alert")만 쓴다. */
   refusalTitle: '알림',

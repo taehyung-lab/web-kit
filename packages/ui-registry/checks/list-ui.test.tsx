@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // 파일 책임: 설치한 UI 복사본을 키트의 공통 단위 검사에 연결하고, 복사본의 앱 기본값·표시 입구를 확인한다.
 import { List, ListDefaults, useListField, useListModel, type RenderFailure } from '../list';
-import { Pending } from '../pending';
 import { DialogDefaults, defaultDialogLabels } from '../dialog';
 import { checkListUiConformance } from '@boosterlab/web-kit/testing/unit/list';
 import installation from '../../../../../registry-installation.json';
@@ -24,7 +23,7 @@ import {
   sort,
 } from '@boosterlab/web-kit/search';
 checkListUiConformance(
-  { List, useListField, Pending, DialogDefaults, defaultDialogLabels },
+  { List, useListField, DialogDefaults, defaultDialogLabels },
   { registryVersion: installation.sourceRef, registryCommit: installation.sourceCommit }
 );
 

@@ -19,14 +19,13 @@ import {
   useDialogBinding,
 } from '@boosterlab/web-kit/dialog';
 import { createContext, useContext, type ReactNode, type RefObject } from 'react';
-import { Pending } from './pending';
+import { ButtonProgress } from './pending';
 
-/** 대화창 버튼의 앱 기본 문구. pending은 실행 중 진행 표시를 화면 낭독기가 읽는 문구다. */
+/** 대화창 버튼의 앱 기본 문구. */
 export interface DialogLabels {
   readonly close: string;
   readonly confirm: string;
   readonly cancel: string;
-  readonly pending: string;
 }
 
 /** 키트가 제공하는 한국어 문구. 한국어 앱은 이 값을 DialogDefaults에 그대로 넘긴다(공급이 없으면 한국어로 떨어지지 않고 오류가 난다). */
@@ -34,7 +33,6 @@ export const defaultDialogLabels: DialogLabels = {
   close: '닫기',
   confirm: '확인',
   cancel: '취소',
-  pending: '처리 중입니다.',
 };
 
 /** 확인 수명 창(ConfirmationDialog)의 앱 기본 문구. 화면이 같은 이름의 값을 주면 그 창에서만 앞선다. */
@@ -163,7 +161,7 @@ function focusAcknowledgement(button: HTMLButtonElement | null) {
   button?.focus();
 }
 
-/** 실행 전 확인. 실행 중(pending)에는 닫기·재실행이 막히고 버튼 옆에 진행 표시가 선다. 승인·취소의 판정은 호출자가 한다. */
+/** 실행 전 확인. 실행 중(pending)에는 닫기·재실행이 막히고 실행 버튼 안에 스피너가 선다. 승인·취소의 판정은 호출자가 한다. */
 export function ConfirmDialog({
   open,
   title,
@@ -173,7 +171,6 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   pending = false,
-  pendingLabel,
   returnFocus,
   acknowledge = false,
   closeOnly = false,
@@ -186,8 +183,6 @@ export function ConfirmDialog({
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
   readonly pending?: boolean;
-  /** 실행 중 표시의 화면 낭독기 문구. */
-  readonly pendingLabel?: string;
   readonly returnFocus?: RefObject<HTMLElement | null>;
   /** 같은 창에서 실행 결과를 확인한다. [확인]만 남고 닫기 요청은 막는다. */
   readonly acknowledge?: boolean;
@@ -225,10 +220,11 @@ export function ConfirmDialog({
               disabled={binding.locked}
               onClick={binding.confirm}
             >
-              {acknowledge ? labels.confirm : (confirmLabel ?? labels.confirm)}
+              <ButtonProgress pending={pending}>
+                {acknowledge ? labels.confirm : (confirmLabel ?? labels.confirm)}
+              </ButtonProgress>
             </Button>
           )}
-          {pending ? <Pending label={pendingLabel ?? labels.pending} /> : null}
         </>
       }
     >
@@ -245,17 +241,14 @@ export function AlertDialog({
   confirmLabel,
   onConfirm,
   pending = false,
-  pendingLabel,
 }: {
   readonly open: boolean;
   readonly title: ReactNode;
   readonly children?: ReactNode;
   readonly confirmLabel?: string;
   readonly onConfirm: () => void;
-  /** 확인 뒤 할 일이 진행 중이면 true. 버튼이 잠기고 옆에 진행 표시가 선다. */
+  /** 확인 뒤 할 일이 진행 중이면 true. 버튼이 잠기고 버튼 안에 스피너가 선다. */
   readonly pending?: boolean;
-  /** 진행 표시의 화면 낭독기 문구. */
-  readonly pendingLabel?: string;
 }) {
   const labels = useDialogLabels('AlertDialog');
   const binding = useAcknowledgeBinding({ open, pending, onConfirm });
@@ -269,9 +262,8 @@ export function AlertDialog({
         <>
           {/* 잠금은 aria-disabled로 한다. disabled면 포커스가 창 밖으로 떨어진다. */}
           <Button type="button" aria-disabled={pending || undefined} onClick={binding.confirm}>
-            {confirmLabel ?? labels.confirm}
+            <ButtonProgress pending={pending}>{confirmLabel ?? labels.confirm}</ButtonProgress>
           </Button>
-          {pending ? <Pending label={pendingLabel ?? labels.pending} /> : null}
         </>
       }
     >

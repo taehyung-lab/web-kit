@@ -3,7 +3,12 @@
 export declare function Spinner({ large }: {
     readonly large?: boolean;
 }): import("react").JSX.Element;
-/** 진행 중 표시: 버튼 바로 뒤에 둔다. label은 화면 낭독기에만 읽히는 문구다. */
+/** 진행 중 표시 단독 부품. 버튼 동작은 ButtonProgress를 쓴다. label은 화면 낭독기에만 읽히는 문구다. */
 export declare function Pending({ label }: {
     readonly label: string;
+}): import("react").JSX.Element;
+/** 진행 중인 버튼 안의 표시: 글자 앞 스피너만. 낭독용 문구·상태 영역은 프로젝트가 정한다. */
+export declare function ButtonProgress({ pending, children }: {
+    readonly pending: boolean;
+    readonly children: import("react").ReactNode;
 }): import("react").JSX.Element;

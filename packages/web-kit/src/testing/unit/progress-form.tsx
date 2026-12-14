@@ -73,7 +73,7 @@ function Editor(props: Partial<SaveFormOptions<Values, Values, unknown>>) {
   });
   // 저장 확인·완료 확인을 켠 검사(confirm·acknowledge)에서만 열리고, 끈 검사에서는 닫힌 채다.
   return (
-    <F editor={editor} protect={false} messages={{ saving: '저장 중' }} confirm={{ title: '저장할까요?' }} saved={{ title: '저장되었습니다.' }}>
+    <F editor={editor} protect={false} confirm={{ title: '저장할까요?' }} saved={{ title: '저장되었습니다.' }}>
       <F.Text name="name" label="이름" />
       <F.Submit />
     </F>
@@ -103,7 +103,7 @@ it(title('G001', 'P1·P11 등록 폼 저장이 시작되는 렌더에서 덮개�
   expect(body().hasAttribute('aria-busy')).toBe(false);
 });
 
-it(title('G002', 'P2·P3 수정 폼은 수정 문구이고, 덮개를 쓰는 폼은 저장 버튼 옆 진행 표시를 그리지 않으며 버튼은 잠긴다'), async () => {
+it(title('G002', 'P2·P3 수정 폼은 수정 문구이고, 덮개를 쓰는 폼은 저장 버튼 안에 스피너를 그리지 않으며 버튼은 잠긴다'), async () => {
   const pending = deferred<undefined>();
   render(
     <Host>
@@ -113,12 +113,12 @@ it(title('G002', 'P2·P3 수정 폼은 수정 문구이고, 덮개를 쓰는 폼
   fireEvent.click(screen.getByRole('button', { name: '저장' }));
   await waitFor(() => expect(status().textContent).toContain('수정 중입니다.'));
   expect(status().textContent).not.toContain('등록 중입니다.');
-  expect(document.querySelectorAll('[data-slot="blocking-progress-root"] [data-slot="pending"]')).toHaveLength(0);
+  expect(document.querySelectorAll('[data-slot="blocking-progress-root"] button [data-icon="inline-start"]')).toHaveLength(0);
   expect(screen.getByRole('button', { name: '저장', hidden: true }).getAttribute('aria-disabled')).toBe('true');
   await act(async () => pending.resolve(undefined));
 });
 
-it(title('G003', 'P3 덮개를 선언하지 않은 폼은 덮개 없이 저장 버튼 옆 진행 표시를 그대로 그린다'), async () => {
+it(title('G003', 'P3 덮개를 선언하지 않은 폼은 덮개 없이 저장 버튼 안 스피너를 그대로 그린다'), async () => {
   const pending = deferred<undefined>();
   render(
     <Host>
@@ -126,7 +126,7 @@ it(title('G003', 'P3 덮개를 선언하지 않은 폼은 덮개 없이 저장 �
     </Host>,
   );
   fireEvent.click(screen.getByRole('button', { name: '저장' }));
-  await waitFor(() => expect(document.querySelectorAll('[data-slot="blocking-progress-root"] [data-slot="pending"]')).toHaveLength(1));
+  await waitFor(() => expect(document.querySelectorAll('[data-slot="blocking-progress-root"] button [data-icon="inline-start"]')).toHaveLength(1));
   expect(overlayOpen()).toBe(false);
   expect(body().hasAttribute('inert')).toBe(false);
   await act(async () => pending.resolve(undefined));

@@ -179,17 +179,18 @@ it.each(['../src/list/use-list.ts', '../src/list/index.ts', '../../ui-registry/s
   for (const file of reach(entry)) expect(file).not.toMatch(/\/form\//);
 });
 
-it('진행 표시 마크업(shadcn Spinner 연결)은 /ui의 pending 한 곳에만 있고, 목록 다운로드·폼 저장·확인창은 Pending을, 화면 전체 덮개는 Spinner를 쓴다', () => {
+it('진행 표시 마크업(shadcn Spinner 연결)은 /ui의 pending 한 곳에만 있고, 목록 다운로드·폼 저장·확인창은 버튼 안 ButtonProgress를, 화면 전체 덮개는 Spinner를 쓴다', () => {
   const owners = Object.entries(sources)
     .filter(([file, source]) => !file.startsWith('../src/testing/') && (source.includes('@/components/ui/spinner') || source.includes('data-slot="pending"')))
     .map(([file]) => file);
   expect(owners).toEqual(['../../ui-registry/src/pending.tsx']);
   for (const entry of ['../../ui-registry/src/list.tsx', '../../ui-registry/src/form/form.tsx', '../../ui-registry/src/dialog.tsx']) {
     const source = [...reach(entry)].map((file) => sources[file]).join('\n');
-    expect(source, entry).toMatch(/<Pending label=/);
+    expect(source, entry).toMatch(/<ButtonProgress pending=/);
+    expect(source, entry).not.toMatch(/<Pending label=/);
   }
   expect(sources['../../ui-registry/src/full-page-progress.tsx']).toMatch(/<Spinner large \/>/);
-  expect(sources['../../ui-registry/src/index.ts']).toMatch(/export \{ Pending \} from '\.\/pending'/);
+  expect(sources['../../ui-registry/src/index.ts']).toMatch(/export \{ ButtonProgress, Pending \} from '\.\/pending'/);
 });
 
 

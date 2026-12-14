@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "version": "12.0.0-rc.17",
   "sourceRef": "v12.0.0-rc.17",
-  "sourceCommit": "11ddd8e56eda565f72da4eaf253227e727acd4f9",
-  "sourceWorkingTree": "clean",
+  "sourceCommit": "8eeeba35c82f7cbeb10d6af57f82a3ea24bcbf48",
+  "sourceWorkingTree": "modified; fingerprints identify the candidate",
   "shadcn": "4.19.1",
   "method": "shadcn@4.19.1 add; installation recorded after review",
   "componentsHash": "7a33830cda235f6d2eecae7871d31a4e8d598f333545e705cdf6dfb79cbd0d2d",
@@ -42,14 +42,14 @@
     },
     {
       "name": "pending",
-      "artifactHash": "8aeccac655785bf6f9fd0f7943c1bcb728b25038d4ba75a9279623e78ef648e6",
+      "artifactHash": "0ee84a30394ce84b2ad544d3899490e346524e135906648738ecec5b9da0a120",
       "files": [
         {
           "source": "packages/ui-registry/src/pending.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/pending.tsx",
           "installed": "src/shared/ui/web-kit/pending.tsx",
-          "sourceHash": "e911dc75a3d98445f02cdbf6d54f1d6257e825ef777dc32c358872b19fd23203",
-          "installedHash": "e5628f703310bbbe1e1d4e0a5cd1d4d1e53a7ce1640a029bc171263eadbdfb4d"
+          "sourceHash": "b7c21cee473f9509c3cd5aa6de4106e94c49f08f3616fc46539b1a30e2e1150a",
+          "installedHash": "0e899baf921d3ac73ca0ac41266c9e97ed944c831c02b639b6a4185270c917d8"
         },
         {
           "source": "packages/ui-registry/checks/pending.test.tsx",
@@ -62,14 +62,14 @@
     },
     {
       "name": "dialog",
-      "artifactHash": "dd91b96c61eec67b14271216378089a1336afd36746894d1214875f61e36db7f",
+      "artifactHash": "3cf415cdd37b0c0400cb1015710f207f5788491f6b3d7e93f19ffcef60674fec",
       "files": [
         {
           "source": "packages/ui-registry/src/dialog.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/dialog.tsx",
           "installed": "src/shared/ui/web-kit/dialog.tsx",
-          "sourceHash": "7bc15cf12f98bc58db549b4f6704daaddc3b8968293c2ba7e7dda1c82c11cd2c",
-          "installedHash": "86a8a315abd3922e3b9ce79add74a24411325bc49f28f23c668ab7cae720bab3"
+          "sourceHash": "12d2603002a0f7d7a793333ed3d168f170e44c3a4ad705607dd7b549b82bf557",
+          "installedHash": "7d8d914f0e5961efba2f9fd887be056c21cf03dd502f7c401528c7dda9d68f8c"
         },
         {
           "source": "packages/ui-registry/checks/dialog.test.tsx",
@@ -184,20 +184,20 @@
     },
     {
       "name": "ui",
-      "artifactHash": "239fb336333ae9e94b3808910cc5a20c835be37cccfd9c858a33e7ea79c0d2cb",
+      "artifactHash": "e8aecc22f3a9d18f9ee2b525d2016814a5ac04a974f98d62ca46edd94aed36ae",
       "files": [
         {
           "source": "packages/ui-registry/src/index.ts",
           "registryTarget": "~/src/shared/ui/web-kit/index.ts",
           "installed": "src/shared/ui/web-kit/index.ts",
-          "sourceHash": "660c87f45b4a5a344ab40ee70430a633f1f7c74aa749d6964f0847df16ffce16",
-          "installedHash": "660c87f45b4a5a344ab40ee70430a633f1f7c74aa749d6964f0847df16ffce16"
+          "sourceHash": "4ef12a236e01994ddb63716f3e95b779c816cfb060abca6d5c460367cb38a73c",
+          "installedHash": "4ef12a236e01994ddb63716f3e95b779c816cfb060abca6d5c460367cb38a73c"
         }
       ]
     },
     {
       "name": "form",
-      "artifactHash": "d5ce68628a97db233211b12f93c556818598765636c1191bf587c8dfe257ac4b",
+      "artifactHash": "b4de1be7aebc170efeb9820150b04834f6022bb22fb85f03915a4b39891c0f39",
       "files": [
         {
           "source": "packages/ui-registry/src/form/form.tsx",
@@ -273,8 +273,8 @@
           "source": "packages/ui-registry/src/form/form-context.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/form/form-context.tsx",
           "installed": "src/shared/ui/web-kit/form/form-context.tsx",
-          "sourceHash": "35be133d7ea462998b8d039189b2c33d4cb6be56b35d140634534320e5c576c7",
-          "installedHash": "35be133d7ea462998b8d039189b2c33d4cb6be56b35d140634534320e5c576c7"
+          "sourceHash": "c3efa8710ab7dbf8654aa8b9e866242ad240ff951e39d11792e183464ada08aa",
+          "installedHash": "c3efa8710ab7dbf8654aa8b9e866242ad240ff951e39d11792e183464ada08aa"
         },
         {
           "source": "packages/ui-registry/src/form/form-fields.tsx",
@@ -294,14 +294,14 @@
           "source": "packages/ui-registry/src/form/form-actions.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/form/form-actions.tsx",
           "installed": "src/shared/ui/web-kit/form/form-actions.tsx",
-          "sourceHash": "28a9c21826ea58e339911f1c6c9ed3de84e6dd5a43f4713c3ac01cdb1ed34973",
-          "installedHash": "8b5b1f6f9978dbeed36f534d39f7373a8578024ee413e6d521da9add615654e7"
+          "sourceHash": "4413b498d0510a989d7e168ac690cee65f9fcdd8598f2a144d7b88deaba2ab69",
+          "installedHash": "74666bb42bb2e08f49bc301663c6b77ad258ad89a11eeb5ce082d89f2168197d"
         }
       ]
     },
     {
       "name": "list",
-      "artifactHash": "31731a691950c99ba45804f2071c127c443673aefa2a5ffc5307d807b9da466c",
+      "artifactHash": "c422b7b0aaad34fafcacc6540c4e38e823705f3534ab578984a74801054aeadd",
       "files": [
         {
           "source": "packages/ui-registry/src/list.tsx",
@@ -314,15 +314,15 @@
           "source": "packages/ui-registry/checks/list-ui.test.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/checks/list-ui.test.tsx",
           "installed": "src/shared/ui/web-kit/checks/list-ui.test.tsx",
-          "sourceHash": "eb3858dead0a49428e6358dd3fb927ad225fa53c983314d274d2e72e297f45c3",
-          "installedHash": "eb3858dead0a49428e6358dd3fb927ad225fa53c983314d274d2e72e297f45c3"
+          "sourceHash": "1362666a88ec1c8960aac368a241095fa7b1fe90c1f5dfe768584bc1f337cbd6",
+          "installedHash": "1362666a88ec1c8960aac368a241095fa7b1fe90c1f5dfe768584bc1f337cbd6"
         },
         {
           "source": "packages/ui-registry/src/list/list-context.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/list/list-context.tsx",
           "installed": "src/shared/ui/web-kit/list/list-context.tsx",
-          "sourceHash": "abbe095d3c16e0c4ccb0acf83a511757f09151a6284306fa560313df9e1c5564",
-          "installedHash": "abbe095d3c16e0c4ccb0acf83a511757f09151a6284306fa560313df9e1c5564"
+          "sourceHash": "e110d8695aedb28fe59c8f544caad8237e4eb13f9df81915b223cd87e3167b02",
+          "installedHash": "e110d8695aedb28fe59c8f544caad8237e4eb13f9df81915b223cd87e3167b02"
         },
         {
           "source": "packages/ui-registry/src/list/list-filters.tsx",
@@ -342,8 +342,8 @@
           "source": "packages/ui-registry/src/list/list-actions.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/list/list-actions.tsx",
           "installed": "src/shared/ui/web-kit/list/list-actions.tsx",
-          "sourceHash": "e527fbb8552402e3c9a17b6602fc99c4196a285da653d40dff961a210a880e53",
-          "installedHash": "da809917e1673d4f864ec29b7c5c1d898ff7f798f9c1e6c2b4175a623292ab52"
+          "sourceHash": "ab275cb2b65d5672da3b365c07f35f79e11fbbe8c72079397a034f27372c5198",
+          "installedHash": "a0e7667e5208a1301fd7df0dfb3af1836813b7f6b931c336c414b49da43f9955"
         }
       ]
     },

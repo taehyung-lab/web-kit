@@ -58,7 +58,7 @@ export function checkCopyDefaults() {
   <FormDefaults>{null}</FormDefaults>;
   <DialogDefaults labels={defaultDialogLabels}>{null}</DialogDefaults>;
   // @ts-expect-error 대화창 문구도 전체 집합이다.
-  <DialogDefaults labels={{ close: 'Close', confirm: 'OK', cancel: 'Cancel' }}>{null}</DialogDefaults>;
+  <DialogDefaults labels={{ close: 'Close', confirm: 'OK' }}>{null}</DialogDefaults>;
   <FormGuard messages={defaultFormGuardMessages}>{null}</FormGuard>;
   // @ts-expect-error 이탈 문구도 전체 집합이며 빠진 문구를 한국어로 채우지 않는다.
   <FormGuard messages={{ cancel: { title: 'Discard?' } }}>{null}</FormGuard>;

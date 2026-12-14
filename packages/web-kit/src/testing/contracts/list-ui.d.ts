@@ -42,8 +42,6 @@ declare const defaultMessages: {
     downloadChoose: string;
     downloadAll: string;
     downloadSelected: string;
-    downloading: string;
-    downloadFailed: string;
 };
 export type ListMessages = Omit<typeof defaultMessages, 'fieldOptionsFailed'> & {
     readonly fieldOptionsFailed?: string;

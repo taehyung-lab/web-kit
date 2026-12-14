@@ -22,12 +22,14 @@ export function checkDialogConformance({ ConfirmDialog, ...copy }: { ConfirmDial
   });
   // 2026-11-05 사용자 결정: 대화창 버튼 문구는 앱 맨 위 DialogDefaults 한 곳에서 받고, 공급이 없으면 바로 오류로 알린다.
   it(conformanceTitle('dialog-defaults', target, '확인창 버튼·진행 문구는 앱 공급을 쓰고 화면 값이 그 창에서만 앞서며, 공급이 없으면 오류'), () => {
-    const labels = { close: 'Close', confirm: 'Proceed', cancel: 'Dismiss', pending: 'Working' };
+    const labels = { close: 'Close', confirm: 'Proceed', cancel: 'Dismiss' };
     const English = ({ children }: { readonly children: ReactNode }) => <copy.DialogDefaults labels={labels}>{children}</copy.DialogDefaults>;
     const view = render(<ConfirmDialog open pending title="Delete?" onConfirm={() => undefined} onCancel={() => undefined} />, { wrapper: English });
-    expect(screen.getByRole('button', { name: 'Proceed' })).toBeTruthy();
+    // 진행 중에는 실행 버튼 안 글자 앞에 스피너만 선다(문구·상태 영역은 키트가 정하지 않고 버튼 이름도 그대로다).
+    const proceed = screen.getByRole('button', { name: 'Proceed' });
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toContain('Working');
+    expect(proceed.querySelector('[data-icon="inline-start"]')).not.toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(document.body.textContent).not.toMatch(/[가-힣]/);
     view.rerender(<ConfirmDialog open title="Delete?" cancelLabel="Keep" onConfirm={() => undefined} onCancel={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Keep' })).toBeTruthy();

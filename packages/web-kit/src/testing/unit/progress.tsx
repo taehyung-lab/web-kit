@@ -313,7 +313,7 @@ it(title('G024', 'Q1 progress를 선언하지 않은 확인 실행(상태 변경
   fireEvent.click(screen.getByRole('button', { name: '삭제' }));
   const dialog = await screen.findByRole('alertdialog');
   fireEvent.click(within(dialog).getByRole('button', { name: '확인' }));
-  await waitFor(() => expect(dialog.querySelector('[data-slot="pending"]')).not.toBeNull());
+  await waitFor(() => expect(dialog.querySelector('[data-icon="inline-start"]')).not.toBeNull());
   expect(overlayOpen()).toBe(false);
   expect(screen.getByRole('alertdialog')).toBe(dialog);
   await act(async () => pending.resolve());

@@ -15,7 +15,7 @@ export function AppCopyDefaults({ children }: { readonly children: ReactNode }) 
   const { t } = useTranslation();
   const formatError = useFieldMessage();
   return (
-    <DialogDefaults labels={{ close: t('common.close'), confirm: t('common.confirm'), cancel: t('common.cancel'), pending: t('common.processing') }}>
+    <DialogDefaults labels={{ close: t('common.close'), confirm: t('common.confirm'), cancel: t('common.cancel') }}>
       <FormDefaults
         messages={{
           saveFailed: t('failure.unknown'),
@@ -30,7 +30,6 @@ export function AppCopyDefaults({ children }: { readonly children: ReactNode }) 
           confirm: t('common.save'),
           savedTitle: t('common.savedTitle'),
           savedConfirm: t('common.confirm'),
-          saving: t('common.saving'),
           removeFile: t('common.removeFile'),
           count: (current, max) => t('common.count', { current, max }),
           sectionErrors: (count) => t('common.sectionErrors', { count }),
