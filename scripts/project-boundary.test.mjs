@@ -70,9 +70,8 @@ test('관리하는 키트 문서와 패키지·registry·starter 소스 주석�
     const text = readFileSync(resolve(root, path), 'utf8');
     findings.push(...violations(text).map((finding) => ({ path: relative(root, resolve(root, path)), ...finding })));
   }
-  // 중앙 키트 규칙은 설치본 소유이며 프로젝트가 관리하는 절만 이 검사에서 판정한다.
-  const agents = readFileSync(resolve(root, 'AGENTS.md'), 'utf8').split('<!-- agent-workflow-kit:end -->')[1];
-  assert.ok(agents, 'AGENTS 프로젝트 절 경계를 찾을 수 있어야 한다');
+  const agents = readFileSync(resolve(root, 'AGENTS.md'), 'utf8');
+  assert.match(agents, /^## 프로젝트 지도$/m, 'AGENTS 프로젝트 지도가 있어야 한다');
   findings.push(...violations(agents).map((finding) => ({ path: 'AGENTS.md (프로젝트 절)', ...finding })));
   const sourceRoots = readdirSync(resolve(root, 'packages')).map((directory) => resolve(root, 'packages', directory, 'src'));
   sourceRoots.push(resolve(root, 'apps/starter/src'), resolve(root, 'apps/starter/tests'));
