@@ -2,7 +2,9 @@
 import {
   ListProvider as ModelProvider,
   useListModel,
+  useListSearchModel,
   type ListModel,
+  type ListSearchModel,
 } from '@boosterlab/web-kit/list';
 import { createContext, useContext, type ReactNode } from 'react';
 import { MixedCheckbox } from '../choice';
@@ -151,11 +153,18 @@ function usePresentation(messages?: Partial<ListMessages>, renderFailure?: Rende
   };
 }
 
-/** 표시 설정과 패키지 모델을 함께 읽되 명시 모델을 우선한다. */
+/** 표시 설정과 패키지 모델을 함께 읽되 명시 모델을 우선한다. 결과·선택 부품이 쓴다. */
 function useListContext(explicit?: ListModel) {
   const local = useContext(PresentationContext);
   const fallback = usePresentation();
   return { ...(local ?? fallback), model: useListModel(explicit) };
+}
+
+/** 검색 영역(필터·검색·초기화) 부품이 쓴다. 결과 없이 검색 상태만 가진 목록(useListSearch)에서도 그려진다. */
+function useListSearchContext(explicit?: ListSearchModel) {
+  const local = useContext(PresentationContext);
+  const fallback = usePresentation();
+  return { ...(local ?? fallback), model: useListSearchModel(explicit) };
 }
 
 /**
@@ -188,14 +197,17 @@ export function ListDefaults({
   return <DefaultsContext.Provider value={value}>{children}</DefaultsContext.Provider>;
 }
 
-/** 목록 하나의 부품들이 같은 상태를 쓰게 한다. 배치는 children이 정한다. */
+/**
+ * 목록 하나의 부품들이 같은 상태를 쓰게 한다. 배치는 children이 정한다.
+ * 같은 검색 아래 결과만 바뀌는 화면은 검색 영역을 검색 상태(useListSearch)로, 결과 영역을 결과(useListResult)로 따로 감싼다.
+ */
 function ListRoot({
   model,
   messages,
   renderFailure,
   children,
 }: {
-  readonly model: ListModel;
+  readonly model: ListSearchModel;
   readonly messages?: Partial<ListMessages>;
   readonly renderFailure?: RenderFailure;
   readonly children: ReactNode;
@@ -288,5 +300,13 @@ function OptionSelect({
   );
 }
 
-export { defaultMessages, useListContext, ListRoot, Check, labelled, OptionSelect };
+export {
+  defaultMessages,
+  useListContext,
+  useListSearchContext,
+  ListRoot,
+  Check,
+  labelled,
+  OptionSelect,
+};
 export type { Context };

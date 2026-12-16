@@ -11,7 +11,7 @@ import {
   useListKeywordBinding,
   listFieldMeta,
   type PeriodShortcut,
-  type ListModel,
+  type ListSearchModel,
 } from '@boosterlab/web-kit/list';
 import { Choice as ChoiceInput, type ChoiceProps } from '../choice';
 import { useId, type ReactNode } from 'react';
@@ -21,15 +21,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Keyword } from '@boosterlab/web-kit/search';
 import { XIcon } from 'lucide-react';
-import { useListContext, Check, labelled, OptionSelect } from './list-context';
+import { useListSearchContext, Check, labelled, OptionSelect } from './list-context';
 
 /** 검색 영역. Enter·검색 버튼이 같은 확정(model.submit)을 부른다. */
 function Filter({
   model: explicitModel,
   children,
   className,
-}: { readonly children: ReactNode; readonly className?: string } & { readonly model?: ListModel }) {
-  const { model } = useListContext(explicitModel);
+}: { readonly children: ReactNode; readonly className?: string } & {
+  readonly model?: ListSearchModel;
+}) {
+  const { model } = useListSearchContext(explicitModel);
   const binding = useListFilterBinding(model);
   return (
     <form className={cn('grid gap-4', className)} {...binding}>
@@ -44,9 +46,9 @@ function FilterActions({
   className,
   children,
 }: { readonly className?: string; readonly children?: ReactNode } & {
-  readonly model?: ListModel;
+  readonly model?: ListSearchModel;
 }) {
-  const { model, copy } = useListContext(explicitModel);
+  const { model, copy } = useListSearchContext(explicitModel);
   const reasonId = useId();
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
@@ -87,8 +89,8 @@ function FilterDetails({
   readonly children: ReactNode;
   /** 펼침 버튼의 모양·자리(기본 클래스 뒤에 합친다). 동작·접근성 연결은 바꾸지 않는다. */
   readonly triggerClassName?: string;
-} & { readonly model?: ListModel }) {
-  const { model, copy } = useListContext(explicitModel);
+} & { readonly model?: ListSearchModel }) {
+  const { model, copy } = useListSearchContext(explicitModel);
   const { open, rendered, id, toggle } = useListDetailsBinding(model, names);
   return (
     <>
@@ -121,9 +123,9 @@ function Choice({
   readonly name: string;
   readonly searchName?: string;
   readonly nodes?: ChoiceProps['nodes'];
-} & { readonly model?: ListModel }) {
+} & { readonly model?: ListSearchModel }) {
   const field = useListField<ChoiceProps['value']>(name, searchName, explicitModel);
-  const { model, copy } = useListContext(explicitModel);
+  const { model, copy } = useListSearchContext(explicitModel);
   const id = useId();
   const { check, options, choices, ready } = useListChoiceBinding(
     model,
@@ -179,7 +181,7 @@ function Text({
   model: explicitModel,
   name,
   label,
-}: { readonly name: string; readonly label: string } & { readonly model?: ListModel }) {
+}: { readonly name: string; readonly label: string } & { readonly model?: ListSearchModel }) {
   const field = useListField<string | undefined>(name, name, explicitModel);
   const id = useId();
   return (
@@ -218,7 +220,7 @@ function Select({
   /** 있으면 맨 앞에 빈 선택을 둔다. */
   readonly emptyLabel?: string;
   readonly disabled?: boolean;
-} & { readonly model?: ListModel }) {
+} & { readonly model?: ListSearchModel }) {
   const field = useListField<string | undefined>(name, name, explicitModel);
   const id = useId();
   return (
@@ -264,8 +266,8 @@ function MultiSelect({
   /** listSearch 칸의 값별 문구. 선언한 값마다 있어야 한다. */
   readonly valueLabels?: Readonly<Record<string, string>>;
   readonly allLabel?: string;
-} & { readonly model?: ListModel }) {
-  const { model } = useListContext(explicitModel);
+} & { readonly model?: ListSearchModel }) {
+  const { model } = useListSearchContext(explicitModel);
   const options =
     given ?? labelled(listFieldMeta(model, 'choices', name).values, valueLabels, name);
   const values = options.map((option) => option.value);
@@ -333,8 +335,8 @@ function Period({
   /** 날짜 칸 이름. 생략하면 "{label} {messages.periodStart/End}". */
   readonly startLabel?: string;
   readonly endLabel?: string;
-} & { readonly model?: ListModel }) {
-  const { model, copy } = useListContext(explicitModel);
+} & { readonly model?: ListSearchModel }) {
+  const { model, copy } = useListSearchContext(explicitModel);
   const meta = name === undefined ? undefined : listFieldMeta(model, 'dateRange', name);
   const from = meta?.keys.from ?? givenFrom;
   const to = meta?.keys.to ?? givenTo;
@@ -434,8 +436,8 @@ function Keywords({
   readonly targetLabel?: string;
   readonly inputLabel?: string;
   readonly removeLabel?: (item: Keyword, choiceLabel: string) => string;
-} & { readonly model?: ListModel }) {
-  const { model, copy, keywordEnterSearch } = useListContext(explicitModel);
+} & { readonly model?: ListSearchModel }) {
+  const { model, copy, keywordEnterSearch } = useListSearchContext(explicitModel);
   const hintId = useId();
   const meta = givenChoices === undefined ? listFieldMeta(model, 'keywords', name) : undefined;
   const choices = givenChoices ?? labelled(meta!.targets, valueLabels, name);

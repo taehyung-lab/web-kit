@@ -16,17 +16,17 @@ import { useVisit, type ActionDescription } from '../lifetime';
 import { filterFieldKeys, isFieldFiltered } from './filtered';
 import { requestAfterFailure, type AfterFailure, type CanSendAgain } from '../after-failure';
 
-/** 기본 UI가 읽는 목록 상태(useList 결과와 같은 모양). */
-export interface ListModel<Row = any, D extends object = any> {
+/**
+ * 검색 영역(필터·검색·초기화)이 읽는 목록 검색 상태(useListSearch 결과와 같은 모양).
+ * 결과가 없는 자리(같은 검색 아래 결과만 바뀌는 화면의 검색 영역)에서도 필터 부품이 이것만으로 그려진다.
+ */
+export interface ListSearchModel<D extends object = any> {
   /** 확정 조건: 주소 검색값을 기본값으로 채운 값(주소 키별). */
   readonly criteria: Readonly<Record<string, unknown>>;
   readonly defaults: Readonly<Record<string, unknown>>;
   readonly view: ViewKeys;
   /** listSearch 선언의 칸 종류 정보(defineSearch로 선언했으면 없다). */
   readonly meta?: SearchMeta;
-  /** useList의 rowId·isRowSelectable. 표가 행 규칙을 다시 받지 않도록 낸다. */
-  readonly rowId?: (row: Row) => string;
-  readonly isRowSelectable?: (row: Row) => boolean;
   readonly draft: D;
   readonly draftSearch?: Readonly<Record<string, unknown>>;
   readonly issues: readonly DraftIssue[];
@@ -40,6 +40,17 @@ export interface ListModel<Row = any, D extends object = any> {
   keywordInput(name: keyof D & string, choices: readonly string[]): KeywordInput;
   readonly submit: () => void;
   readonly reset: () => void;
+  readonly goToPage: (page: number) => void;
+  readonly setSize: (size: number) => void;
+  readonly setSort: (sort: string, order: 'asc' | 'desc') => void;
+  readonly toggleSort: (sort: string) => void;
+}
+
+/** 기본 UI가 읽는 목록 상태(useList·useListResult 결과와 같은 모양): 검색 상태와 결과·선택. */
+export interface ListModel<Row = any, D extends object = any> extends ListSearchModel<D> {
+  /** useList의 rowId·isRowSelectable. 표가 행 규칙을 다시 받지 않도록 낸다. */
+  readonly rowId?: (row: Row) => string;
+  readonly isRowSelectable?: (row: Row) => boolean;
   readonly rows: readonly Row[];
   readonly total: number;
   readonly page: unknown;
@@ -48,10 +59,6 @@ export interface ListModel<Row = any, D extends object = any> {
   readonly status: ListStatus;
   readonly failure: unknown;
   readonly refresh: () => void;
-  readonly goToPage: (page: number) => void;
-  readonly setSize: (size: number) => void;
-  readonly setSort: (sort: string, order: 'asc' | 'desc') => void;
-  readonly toggleSort: (sort: string) => void;
   readonly selection: {
     readonly selectedIds: readonly string[];
     readonly isRunning: boolean;
@@ -74,33 +81,40 @@ export interface ListModel<Row = any, D extends object = any> {
 }
 
 
-const ListContext = createContext<ListModel | undefined>(undefined);
+const ListContext = createContext<ListSearchModel | undefined>(undefined);
 
 /**
  * 화면 부품이 칸 이름으로 선언 정보를 읽는다. 이름이 없거나 종류가 다르면 조용히 무시하지 않고 오류를 낸다.
  * name을 생략하면 그 종류의 칸 하나(페이지·정렬)를 찾는다.
  */
-export function listFieldMeta<K extends SearchMetaEntry['kind']>(model: ListModel, kind: K, name?: string): Extract<SearchMetaEntry, { kind: K }> {
+export function listFieldMeta<K extends SearchMetaEntry['kind']>(model: ListSearchModel, kind: K, name?: string): Extract<SearchMetaEntry, { kind: K }> {
   const meta = model.meta ?? {};
   const entry = name === undefined ? Object.values(meta).find((item) => item.kind === kind) : meta[name];
   if (entry === undefined || entry.kind !== kind)
     throw new Error(name === undefined ? `list: no ${kind} field is declared with listSearch` : `list: "${name}" is not a ${kind} field of this listSearch`);
   return entry as Extract<SearchMetaEntry, { kind: K }>;
 }
-/** 목록 모델만 전달하며 표시 설정은 포함하지 않는다. */
-export function ListProvider({ model, children }: { readonly model: ListModel; readonly children: ReactNode }) {
+/** 목록 모델만 전달하며 표시 설정은 포함하지 않는다. 검색 영역만 그리는 자리는 검색 상태(ListSearchModel)만 줘도 된다. */
+export function ListProvider({ model, children }: { readonly model: ListSearchModel; readonly children: ReactNode }) {
   return <ListContext.Provider value={model}>{children}</ListContext.Provider>;
 }
-/** 명시 모델을 우선하고 없으면 가장 가까운 목록을 읽는다. */
+/** 명시 모델을 우선하고 없으면 가장 가까운 목록을 읽는다. 결과 부품이 쓴다. 검색 상태만 있는 자리에서 부르면 오류다. */
 export function useListModel<Row = unknown, D extends object = Record<string, unknown>>(explicit?: ListModel<Row, D>): ListModel<Row, D> {
+  const model = useListSearchModel<D>(explicit);
+  // useListSearch가 낸 검색 상태(결과 연결 connection을 가짐)만으로는 행·선택이 없다. 결과 부품은 useList·useListResult 결과 안에 둔다.
+  if ('connection' in model) throw new Error('List result parts need a list with results (useList or useListResult); this model is search-only (useListSearch)');
+  return model as ListModel<Row, D>;
+}
+/** 명시 모델을 우선하고 없으면 가장 가까운 목록의 검색 상태를 읽는다. 필터·검색 부품이 쓴다. */
+export function useListSearchModel<D extends object = Record<string, unknown>>(explicit?: ListSearchModel<D>): ListSearchModel<D> {
   const model = useContext(ListContext);
   const result = explicit ?? model;
   if (result === undefined) throw new Error('List parts require a model prop or <ListProvider model>');
-  return result as ListModel<Row, D>;
+  return result as ListSearchModel<D>;
 }
 /** 목록 칸의 값·필수·오류와 빈 문자열 정규화를 한 곳에서 연결한다. */
-export function useListField<T = unknown>(name: string, searchName: string = name, explicit?: ListModel) {
-  const model = useListModel(explicit);
+export function useListField<T = unknown>(name: string, searchName: string = name, explicit?: ListSearchModel) {
+  const model = useListSearchModel(explicit);
   return {
     required: model.required?.(searchName) ?? false,
     value: (model.draft as Record<string, unknown>)[name] as T,
@@ -110,7 +124,7 @@ export function useListField<T = unknown>(name: string, searchName: string = nam
   };
 }
 /** 검색 제출의 브라우저 기본 동작을 막고 목록 확정으로 연결한다. */
-export function useListFilterBinding(model: ListModel) {
+export function useListFilterBinding(model: ListSearchModel) {
   return { noValidate: true, onSubmit: (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); model.submit(); } };
 }
 
@@ -121,7 +135,7 @@ export function useListFilterBinding(model: ListModel) {
  * rendered는 안의 칸을 그릴지다: 처음 펼칠 때 true가 되고 다시 접어도 true로 남는다(펼친 채 시작하면 처음부터 true).
  * 접힌 영역 자체(id)는 늘 그려 펼침 버튼의 aria-controls 대상이 있게 한다.
  */
-export function useListDetailsBinding(model: ListModel, names: readonly string[]) {
+export function useListDetailsBinding(model: ListSearchModel, names: readonly string[]) {
   const keys = names.flatMap((name) => filterFieldKeys(model, name));
   const invalid = keys.some((key) => model.issues.some((issue) => issue.field === key));
   const signature = JSON.stringify([keys.map((key) => model.criteria[key]), model.resetVersion]);
@@ -272,7 +286,7 @@ export function useBulkConfirmation<T, V = undefined>({ model, run, refusalReaso
 }
 
 /** 선택지 조회를 검색 정의의 부모 값과 동일한 조건으로 연결한다. */
-export function useListChoiceBinding(model: ListModel, searchName: string, nodes?: readonly ChoiceNode[], serverSearch = false) {
+export function useListChoiceBinding(model: ListSearchModel, searchName: string, nodes?: readonly ChoiceNode[], serverSearch = false) {
   const id = useId();
   const check = model.checks?.[searchName];
   const parents = Object.fromEntries((check?.parents ?? []).map((parent) => [parent, (model.draftSearch ?? model.draft as Record<string, unknown>)[parent]]));
@@ -303,7 +317,7 @@ export function listChoiceValue(choices: readonly ChoiceNode[], rule: { readonly
 }
 
 /** 제한 없음과 명시 선택을 목록 필터 규칙으로 정규화한다. */
-export function useListMultiChoiceBinding(name: string, values: readonly string[], model?: ListModel) {
+export function useListMultiChoiceBinding(name: string, values: readonly string[], model?: ListSearchModel) {
   const field = useListField<readonly string[]>(name, name, model);
   const selected = field.value ?? [];
   // 트리 선택(List.Choice)과 같은 규칙: 필수 칸은 값을 그대로, 아니면 빈 값=전체.
@@ -320,7 +334,7 @@ export type PeriodShortcut =
 
 
 /** 기간 입력과 단축의 시간대·현재 시각을 한 계산으로 연결한다. */
-export function useListPeriodBinding(model: ListModel, from: string, to: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, now: () => Date = () => new Date()) {
+export function useListPeriodBinding(model: ListSearchModel, from: string, to: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, now: () => Date = () => new Date()) {
   // 날짜를 고르면 직접 범위, 모두 비우면 전체(기본 기간이 없으면 기본)로 선택도 함께 바꾼다.
   const period = Object.values(model.meta ?? {}).find((entry) => entry.kind === 'dateRange' && entry.keys.from === from && entry.keys.to === to);
   const set = (range: { from?: string; to?: string }) => {
@@ -406,7 +420,7 @@ export function useListDownloadBinding(control: DownloadControl, kinds: readonly
 }
 
 /** 키워드의 값·추가·검색 동작을 제공하고 키 연결은 복사형 UI에 맡긴다. */
-export function useListKeywordBinding(model: ListModel, name: string, choices: readonly string[]) {
+export function useListKeywordBinding(model: ListSearchModel, name: string, choices: readonly string[]) {
   const input = model.keywordInput(name, choices);
   const items = ((model.draft as Record<string, unknown>)[name] as readonly Keyword[] | undefined) ?? [];
   return { input, items,
@@ -459,7 +473,7 @@ export function useListVirtualRows<Row>(rows: readonly Row[], rowId: (row: Row) 
 }
 
 /** 준비된 전체 선택지에 없는 초안 값만 정리한다. URL 복구는 기존 check가 맡는다. */
-export function useListChoiceNormalization(model: ListModel, name: string, nodes: readonly ChoiceNode[] | undefined) {
+export function useListChoiceNormalization(model: ListSearchModel, name: string, nodes: readonly ChoiceNode[] | undefined) {
   const value = (model.draft as Record<string, unknown>)[name] as ChoiceValue;
   const signature = JSON.stringify([value, nodes]);
   useEffect(() => {
