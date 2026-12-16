@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "12.0.0-rc.20",
-  "sourceRef": "v12.0.0-rc.20",
-  "sourceCommit": "b5d5d4a2698eb1e6d6eefff7f119ca3bbd47716a",
+  "version": "12.0.0-rc.21",
+  "sourceRef": "v12.0.0-rc.21",
+  "sourceCommit": "58a049acaebfd4e8b3f79a5eb4fe8f0301654c01",
   "sourceWorkingTree": "clean",
   "shadcn": "4.19.1",
   "method": "shadcn@4.19.1 add; installation recorded after review",
@@ -301,7 +301,7 @@
     },
     {
       "name": "list",
-      "artifactHash": "c422b7b0aaad34fafcacc6540c4e38e823705f3534ab578984a74801054aeadd",
+      "artifactHash": "36d3891295227d463e89413b08e4b63d219a2d5063de12b2089d16684ebe203b",
       "files": [
         {
           "source": "packages/ui-registry/src/list.tsx",
@@ -321,15 +321,15 @@
           "source": "packages/ui-registry/src/list/list-context.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/list/list-context.tsx",
           "installed": "src/shared/ui/web-kit/list/list-context.tsx",
-          "sourceHash": "e110d8695aedb28fe59c8f544caad8237e4eb13f9df81915b223cd87e3167b02",
-          "installedHash": "e110d8695aedb28fe59c8f544caad8237e4eb13f9df81915b223cd87e3167b02"
+          "sourceHash": "dbe6b554a4f657ee111587f4b30b315aedba91fbe24db9660864ed465950d33b",
+          "installedHash": "dbe6b554a4f657ee111587f4b30b315aedba91fbe24db9660864ed465950d33b"
         },
         {
           "source": "packages/ui-registry/src/list/list-filters.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/list/list-filters.tsx",
           "installed": "src/shared/ui/web-kit/list/list-filters.tsx",
-          "sourceHash": "069be867af0122e94284ab15f43f18c79324de680389d11f48e90896dfaf63bf",
-          "installedHash": "1f3842c3a9ee37258c96cc7a464b4f99e901afa5902d79b4cc8490cb13aa9cce"
+          "sourceHash": "9440b58a73bb874cd89f40f9d015654441414d5825e01a388aa5543755ac7289",
+          "installedHash": "dbbd77bacc5274be3a1ccb4de831bd52c76d80044adbf1a7fd7ba10d5c49305d"
         },
         {
           "source": "packages/ui-registry/src/list/list-results.tsx",
