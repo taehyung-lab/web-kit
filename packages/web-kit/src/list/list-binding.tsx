@@ -98,9 +98,12 @@ export function listFieldMeta<K extends SearchMetaEntry['kind']>(model: ListSear
 export function ListProvider({ model, children }: { readonly model: ListSearchModel; readonly children: ReactNode }) {
   return <ListContext.Provider value={model}>{children}</ListContext.Provider>;
 }
-/** 명시 모델을 우선하고 없으면 가장 가까운 목록을 읽는다. 결과 부품이 쓴다(검색 상태만 있는 자리에는 두지 않는다). */
+/** 명시 모델을 우선하고 없으면 가장 가까운 목록을 읽는다. 결과 부품이 쓴다. 검색 상태만 있는 자리에서 부르면 오류다. */
 export function useListModel<Row = unknown, D extends object = Record<string, unknown>>(explicit?: ListModel<Row, D>): ListModel<Row, D> {
-  return useListSearchModel<D>(explicit) as ListModel<Row, D>;
+  const model = useListSearchModel<D>(explicit);
+  // useListSearch가 낸 검색 상태(결과 연결 connection을 가짐)만으로는 행·선택이 없다. 결과 부품은 useList·useListResult 결과 안에 둔다.
+  if ('connection' in model) throw new Error('List result parts need a list with results (useList or useListResult); this model is search-only (useListSearch)');
+  return model as ListModel<Row, D>;
 }
 /** 명시 모델을 우선하고 없으면 가장 가까운 목록의 검색 상태를 읽는다. 필터·검색 부품이 쓴다. */
 export function useListSearchModel<D extends object = Record<string, unknown>>(explicit?: ListSearchModel<D>): ListSearchModel<D> {

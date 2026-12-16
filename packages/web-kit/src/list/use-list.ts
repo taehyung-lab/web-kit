@@ -157,7 +157,6 @@ export function useListResult<
     if (seenRefresh.current === connection.refreshRequest) return;
     seenRefresh.current = connection.refreshRequest;
     if (enabled && !connection.executionLocked()) refetch();
-    else connection.retryChecks();
   }, [connection.refreshRequest]);
 
   // ── 선택 ──

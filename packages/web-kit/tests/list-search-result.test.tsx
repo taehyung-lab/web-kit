@@ -8,7 +8,7 @@ import { afterEach, expect, it } from 'vitest';
 import { FullPageProgressProvider, useFullPageProgressBinding } from '../src/full-page-progress';
 import { connectSearch } from '../src/search/fields';
 import { choices, definePolicy, listSearch, paging, sort, keywords, arrayKeywordCodec, type UrlSearch } from '../src/search';
-import { useListDetailsBinding, useListResult, useListSearch, type ListPage, type ListSearch } from '../src/list/index';
+import { useListDetailsBinding, useListModel, useListResult, useListSearch, type ListPage, type ListSearch } from '../src/list/index';
 
 interface Row {
   readonly id: string;
@@ -184,4 +184,34 @@ it('결과가 떨어져 있는 동안 같은 조건으로 검색하면 다시 �
   await act(async () => responses.normal.at(-1)!.resolve(rows('2')));
   await waitFor(() => expect(result.normal?.isCurrent).toBe(true));
   expect(result.normal?.rows).toEqual([{ id: '2' }]);
+});
+
+it('검색 응답 전에 결과 종류를 바꿔 조건이 달라지면 그 검색은 끝난 것으로 보고, 새 결과의 행을 고르고 실행할 수 있다', async () => {
+  mount();
+  await waitFor(() => expect(requests).toHaveLength(1));
+  await act(async () => responses.normal[0]!.resolve(rows('1')));
+  await waitFor(() => expect(result.normal?.status.kind).toBe('rows'));
+  // 정렬을 바꾼 조건으로 검색하고, 응답이 오기 전에 삭제 목록으로 옮긴다(옮기면 정렬은 그 목록 기본값으로 빠진다).
+  act(() => frame.search.setSort('createdAt', 'asc'));
+  await waitFor(() => expect(requests).toHaveLength(2));
+  await act(async () => responses.normal[1]!.resolve(rows('1')));
+  act(() => frame.search.submit());
+  await waitFor(() => expect(requests).toHaveLength(3));
+  act(() => frame.setKind('deleted'));
+  await waitFor(() => expect(requests.at(-1)?.kind).toBe('deleted'));
+  await act(async () => responses.normal[2]!.resolve(rows('2')));
+  await act(async () => responses.deleted.at(-1)!.resolve(rows('7')));
+  await waitFor(() => expect(result.deleted?.isCurrent).toBe(true));
+  act(() => result.deleted!.selection.toggleRow('7', true));
+  expect(result.deleted!.selection.selectedIds).toEqual(['7']);
+});
+
+it('검색 상태만 있는 목록 안에 결과 부품을 두면 행·선택 없이 그리지 않고 바로 알린다', async () => {
+  function SearchOnly() {
+    const search = useListSearch({ definition: normal, urlSearch: {}, navigate: () => {} });
+    useListModel(search as never);
+    return null;
+  }
+  const client = new QueryClient();
+  expect(() => render(<QueryClientProvider client={client}><SearchOnly /></QueryClientProvider>)).toThrow('search-only');
 });

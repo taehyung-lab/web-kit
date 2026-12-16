@@ -75,7 +75,10 @@ type OptionValidationResult = {
 /** 사용자 검색 한 번. 결과가 이 검색의 응답을 받을 때까지 이전 결과를 읽기용으로 둔다. */
 export interface SearchExecution {
   readonly id: number;
+  /** 이 검색이 확정한 조건(정규 문자열). 결과가 이 조건의 응답을 받으면 끝난다. */
   readonly url: string;
+  /** 검색을 누른 때의 조건. 주소가 이것도 url도 아닌 곳으로 옮기면(탭 전환·뒤로 가기) 이 검색은 끝난 것으로 본다. */
+  readonly from: string;
 }
 
 /**
@@ -103,7 +106,7 @@ export interface ListSearchConnection<F extends AnyFields> {
   readonly endExecution: (id: number) => void;
   /** 확정 성공 횟수. 선택 수명이 이 값으로 새로 시작한다. */
   readonly submits: number;
-  /** 같은 조건 재조회 요청 번호. 결과가 바뀌면(이전 값과 다르면) 재조회한다. */
+  /** 같은 조건 재조회 요청 번호. 결과가 바뀌면(이전 값과 다르면) 재조회한다. 붙기 전의 요청은 새 결과가 어차피 처음 조회하므로 버린다. */
   readonly refreshRequest: number;
   /**
    * 화면 진입 표시: 이 검색 아래 결과 하나가 처음 표시(결과·0건·실패)를 마치면 그 결과의 표시 번호를 남긴다.
@@ -244,6 +247,14 @@ export function useListSearch<F extends AnyFields, D = FullSearch<F>>(options: L
     latest.current.navigate(repaired, { replace: true });
   });
 
+  // 검색을 누른 뒤 주소가 그 검색의 시작도 목표도 아닌 곳으로 옮겨 가면(결과 종류 전환·뒤로 가기), 그 검색의 응답을 기다릴 결과가 없다.
+  // 그 검색을 끝내 지금 조건의 결과를 바로 현재 결과로 쓰게 한다. 결과가 바뀌는 사이(결과 없음)에도 검색이 끝을 정한다.
+  useEffect(() => {
+    if (searchExecution === undefined || urlKey === searchExecution.from || urlKey === searchExecution.url) return;
+    if (executionId.current === searchExecution.id) executionLock.current = false;
+    setSearchExecution(undefined);
+  }, [urlKey, searchExecution]);
+
   /** 실패한 선택지를 다시 받고, 멈춘 복구를 다시 허용한다. */
   function retryChecks() {
     recovered.current.clear();
@@ -296,14 +307,15 @@ export function useListSearch<F extends AnyFields, D = FullSearch<F>>(options: L
     return definition.resolve({ searched: definition.defaults.searched } as never, { today: asOf.current?.day });
   }
 
-  /** 같은 조건이면 결과에 재조회를 요청하고(사용자 검색 중이면 그 실행이 맡는다), 다르면 URL push. */
+  /** 같은 조건이면 결과에 재조회를 요청하고(사용자 검색 중이거나 선택지 확인이 막혔으면 확인을 다시 한다), 다르면 URL push. */
   function commit(next: FullSearch<F>) {
     recovered.current.clear();
     lastRecovery.current = undefined;
     const sparse = definition.canonical(next);
     if (sameSearchValue(sparse, current)) {
-      if (!executionLock.current) setRefreshRequest((request) => request + 1);
-      else retryChecks();
+      // 선택지 확인이 막혀 있으면 검색이 다시 확인한다(결과가 없어도). 조회할 수 있으면 결과에 다시 읽기를 요청한다.
+      if (executionLock.current || !allValid) retryChecks();
+      else setRefreshRequest((request) => request + 1);
       return;
     }
     latest.current.navigate(sparse, { replace: false });
@@ -378,7 +390,7 @@ export function useListSearch<F extends AnyFields, D = FullSearch<F>>(options: L
     submittedInputs.current = nextFilterKey === filterKey ? undefined : { key: nextFilterKey, inputs: merged.inputs };
     executionLock.current = true;
     setSubmits((count) => count + 1);
-    setSearchExecution({ id: ++executionId.current, url: JSON.stringify(definition.canonical(next)) });
+    setSearchExecution({ id: ++executionId.current, url: JSON.stringify(definition.canonical(next)), from: urlKey });
     commit(next);
   }
 
