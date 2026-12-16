@@ -72,9 +72,11 @@ export interface SaveFormOptions<
    * 서버 필드 오류 가운데 기본 연결과 다른 것만 폼 경로·문구로 바꾼다.
    * 기본 연결(이 함수가 없거나 undefined를 돌려줌)은 서버 경로와 같은 폼 경로의 칸에 붙이고, 문구는 앱의 formatError가
    * 검증 코드로 고른다(`serverFieldError`). message를 빼면 경로만 바꾸고 문구는 기본과 같다.
+   * null이면 칸에 붙이지 않고 폼 수준에 남긴다: 같은 이름이 다른 값을 가리키거나(요청의 status가 폼의 다른 칸에서 옴),
+   * 요청이 줄을 거르거나 모양을 바꿔 서버 줄 번호가 폼 줄과 맞지 않을 때 쓴다.
    * 돌려준 경로는 제출 때 기준이다. 그 뒤 키트 줄 작업으로 줄이 옮겨졌으면 키트가 지금 위치로 옮긴다.
    */
-  readonly fieldError?: (error: FieldError) => { readonly field: DeepKeys<TInput>; readonly message?: string } | undefined;
+  readonly fieldError?: (error: FieldError) => { readonly field: DeepKeys<TInput>; readonly message?: string } | null | undefined;
   /**
    * 서버가 칸 정보 없이 거절한 저장 실패를 칸과 표시 문구로 바꾼다(예: 결과 코드·세부 코드가 "이 아이디는 이미 있음").
    * save가 던진 실패 가운데 반영되지 않은 것이 확정되고(resultUnknown 아님) 서버 필드 오류가 없는 것에만 부른다.
@@ -536,7 +538,8 @@ export function useSaveForm<
       isRequestFailure(error)
         ? error.fieldErrors.map((item) => {
             const mapped = latest.current.fieldError?.(item);
-            // 문구를 고르지 않은 서버 오류는 검증 코드 그대로 칸에 두고, 그릴 때 앱의 formatError가 문구로 바꾼다.
+            // null은 붙이지 않음(폼 수준). 문구를 고르지 않은 서버 오류는 검증 코드 그대로 칸에 두고, 그릴 때 앱의 formatError가 문구로 바꾼다.
+            if (mapped === null) return { item, target: undefined };
             return { item, target: { field: mapped?.field ?? item.field, message: mapped?.message ?? markServerFieldError(item) } };
           })
         : error instanceof FormRejection

@@ -1,9 +1,12 @@
 ## 12.0.0-rc.19
 
-서버 필드 오류(`RequestFailure.fieldErrors`)는 저장 폼에 연결(`fieldError`)이 없어도 서버 경로와 같은 폼 경로의 칸에 붙는다. 칸에는 문구 대신 검증 코드가 놓이고, 앱 기본값의 `formatError`가 `serverFieldError(errors[0])`(`/form`)로 읽어 문구를 고른다. 고르지 않으면 검증 코드가 그대로 보인다.
+서버 필드 오류(`RequestFailure.fieldErrors`)는 저장 폼에 연결(`fieldError`)이 없어도 서버 경로와 같은 폼 경로의 칸에 붙는다. 칸에는 문구 대신 검증 코드가 놓이고, 앱 기본값의 `formatError`가 `serverFieldError(errors[0])`(`/form`)로 읽어 문구를 고른다.
 
 - 앱의 `FormDefaults formatError`에서 `serverFieldError(errors[0])`가 있으면 검증 코드별(또는 공통) 문구를 돌려준다.
-- `fieldError`는 경로가 다른 필드만 남긴다. `{ field }`만 돌려주면 경로만 바꾸고 문구는 앱 기본이다. `message`를 주면 그 문구다(이전과 같다).
+- `fieldError`는 경로가 다른 필드만 남긴다. `{ field }`만 돌려주면 경로만 바꾸고 문구는 앱 기본이다. `message`를 주면 그 문구다(이전과 같다). `null`을 돌려주면 붙이지 않고 폼 수준에 남긴다.
+- 요청 변환이 이름을 바꾸거나 같은 이름에 다른 칸의 값을 싣는 폼(예: 요청 `status` ← 폼 `deviceStatus`, 요청 `enabled` ← 폼 `status`), 줄을 걸러 보내는 배열은 올리기 전에 대응이나 `null`을 적는다. 적지 않으면 같은 이름의 다른 칸에 오류가 붙는다.
+- 배열 오류(`rows.errors`)를 화면이 직접 그리면 앱 `formatError`와 같은 변환을 쓴다. 번역 참조만 푸는 함수는 서버 오류에 빈 값을 돌려준다.
+- 앱 `formatError`가 서버 오류에 `undefined`를 돌려주면 검증 코드가 보인다.
 - 이전에 `fieldError`가 `undefined`를 돌려 폼 수준 한 줄로만 알리던 오류도, 같은 경로의 칸이 화면에 있으면 이제 그 칸에 붙는다. 칸이 없거나 숨었거나 고칠 수 없거나 제출 뒤 값이 바뀌었으면 전처럼 폼 수준에 남는다.
 
 ## 12.0.0-rc.18
