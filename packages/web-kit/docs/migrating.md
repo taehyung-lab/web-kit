@@ -1,3 +1,11 @@
+## 12.0.0-rc.20
+
+목록 전체 오류와 문구를 고르지 않은 서버 필드 오류가 화면 코드와 검증 코드에 기대지 않는다.
+
+- registry `Form.Array`의 `rows`에 `errors` 대신 `message`(폼 `formatError`를 거친 목록 전체 오류 문구, 없으면 `undefined`)가 온다. `{변환(rows.errors)}`를 `{rows.message}`로 바꾼다. 타입 `FormArrayRowsView`는 `form.tsx`에서 내보낸다. 부품 없이 쓰는 `FormArrayField`의 `rows.errors`는 그대로다.
+- 폼 문구(`FormMessages`)에 `fieldInvalid`가 늘었다: 앱 `formatError`가 서버 필드 오류에 `undefined`를 돌려주거나 `formatError`가 없을 때 칸 아래 문구다(이전에는 검증 코드가 그대로 보였다). `FormDefaults messages`에 다국어 문구를 더한다. 기본 한국어는 '입력 값을 확인해 주세요.'다.
+- `useFormRootBinding(editor, protect, formatError, fieldInvalid)`: 넷째 인자(문구)가 필수가 되었고 `protect` 기본값이 없어졌다. registry `Form`만 부르므로 복사본을 갱신하면 된다.
+
 ## 12.0.0-rc.19
 
 서버 필드 오류(`RequestFailure.fieldErrors`)는 저장 폼에 연결(`fieldError`)이 없어도 서버 경로와 같은 폼 경로의 칸에 붙는다. 칸에는 문구 대신 검증 코드가 놓이고, 앱 기본값의 `formatError`가 `serverFieldError(errors[0])`(`/form`)로 읽어 문구를 고른다.

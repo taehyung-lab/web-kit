@@ -2,7 +2,7 @@
 // 각 부품은 같은 편집 상태(useSaveForm 결과)를 context로 읽어서, 칸·버튼·오류 줄을 어디에 두어도 저장·검증·focus 연결을 다시 쓰지 않는다.
 // 문구·앱 기본값·context는 form-context, 칸 입력은 form-fields, 구역은 form-sections, 이탈 보호·버튼·실패·확인창은 form-actions가 맡는다.
 import { FormBindingProvider, useFormRootBinding } from '@boosterlab/web-kit/form';
-import type { FormArrayAddIssue, FormArrayRows, FormFileValue } from '@boosterlab/web-kit/form';
+import type { FormArrayAddIssue, FormFileValue } from '@boosterlab/web-kit/form';
 import type { DeepKeys, DeepValue } from '@tanstack/react-form';
 import { useMemo, type FormHTMLAttributes, type ReactNode } from 'react';
 import { cn } from 'cn';
@@ -28,6 +28,7 @@ import {
   Checkbox,
   FileField,
   ArrayField,
+  type FormArrayRowsView,
   type FormControl,
 } from './form-fields';
 import { Section } from './form-sections';
@@ -52,7 +53,7 @@ export {
   type FormConfirmContent,
   type FormSavedContent,
 } from './form-context';
-export type { FormFieldProps, FormControl, OptionsStatus } from './form-fields';
+export type { FormFieldProps, FormControl, FormArrayRowsView, OptionsStatus } from './form-fields';
 export { FormSection } from './form-sections';
 export { useFormEditor } from '@boosterlab/web-kit/form';
 
@@ -105,20 +106,24 @@ function FormRoot<E extends AnyEditor>(props: FormProps<E>) {
     readonly saved?: FormSavedContent;
   };
   const defaults = useFormDefaults();
+  const copy = useMemo(
+    () => ({ ...defaults.messages, ...messages }),
+    [defaults.messages, messages]
+  );
   const {
     submitOrigin,
     formProps: binding,
     formatError: resolvedFormatError,
-  } = useFormRootBinding(editor, protect, formatError ?? defaults.formatError);
+  } = useFormRootBinding(editor, protect, formatError ?? defaults.formatError, copy.fieldInvalid);
   const failureCopy = renderFailure ?? defaults.renderFailure ?? noFailureCopy;
   const value = useMemo<FormContextValue>(
     () => ({
-      copy: { ...defaults.messages, ...messages },
+      copy,
       arrayRowEnter: defaults.arrayRowEnter ?? 'submit',
       renderFailure: failureCopy,
       formatError: resolvedFormatError,
     }),
-    [defaults.messages, defaults.arrayRowEnter, messages, failureCopy, resolvedFormatError]
+    [copy, defaults.arrayRowEnter, failureCopy, resolvedFormatError]
   );
   return (
     <FormBindingProvider editor={editor} submitOrigin={submitOrigin}>
@@ -202,7 +207,7 @@ export type TypedForm<T> = typeof FormRoot & {
       items: readonly (DeepValue<T, K> extends readonly (infer Item)[] ? Item : never)[]
     ) => FormArrayAddIssue | undefined;
     readonly children: (
-      rows: FormArrayRows<DeepValue<T, K> extends readonly (infer Item)[] ? Item : never>
+      rows: FormArrayRowsView<DeepValue<T, K> extends readonly (infer Item)[] ? Item : never>
     ) => ReactNode;
   }) => ReactNode;
   readonly Section: typeof Section;

@@ -189,7 +189,7 @@ it('폼 root·field binding은 제출을 격리하고 화면 값으로 한 번 �
   const save = vi.fn(async (_values: { name: string }) => undefined); const outer = vi.fn();
   function Editor() {
     const editor = useSaveForm({ schema: z.object({ name: z.string() }), source: { id: 'x', values: { name: 'before' } }, save });
-    const root = useFormRootBinding(editor, false);
+    const root = useFormRootBinding(editor, false, undefined, '입력 값을 확인해 주세요.');
     const field = useFormFieldBinding(editor, 'name');
     return <div onSubmit={outer}><form {...root.formProps}><editor.form.Field name="name">{(state) => <input aria-label="이름" value={state.state.value} onChange={(event) => field.change(event.target.value, state.handleChange)} />}</editor.form.Field><button>저장</button></form></div>;
   }

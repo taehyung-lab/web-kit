@@ -136,7 +136,7 @@ it('줄 이름을 채운 뒤에도 필수 표시는 그대로다(값이 있는 �
 
 it('앱 formatError가 같으면 폼이 다시 그려져도 칸 문구 변환은 같은 함수다(줄 추가처럼 폼 전체가 다시 그려질 때 다른 칸을 다시 그리지 않게)', () => {
   const editor = { isDirty: false, isSaving: false, identity: 1 } as unknown as Parameters<typeof useFormRootBinding>[0];
-  const { result, rerender } = renderHook(() => useFormRootBinding(editor, false, appFormatError));
+  const { result, rerender } = renderHook(() => useFormRootBinding(editor, false, appFormatError, '입력 값을 확인해 주세요.'));
   const first = result.current.formatError;
   rerender();
   expect(result.current.formatError).toBe(first);

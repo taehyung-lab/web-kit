@@ -600,6 +600,15 @@ export function FileField({ accept, ...field }: FormFieldProps & { readonly acce
   );
 }
 /**
+ * 배열 하나의 줄과 목록 전체 오류 문구. 목록 전체 오류(최소·최대 줄 수 위반, 서버가 배열 이름으로 거절한 오류)는
+ * 칸 오류처럼 폼의 formatError를 거친 문구(`message`)로 받는다. 원본 오류 값은 화면에 넘기지 않는다.
+ */
+export type FormArrayRowsView<TItem> = Omit<FormArrayRows<TItem>, 'errors'> & {
+  /** 목록 전체 오류 문구. 없으면 undefined. */
+  readonly message: string | undefined;
+};
+
+/**
  * 줄을 늘리고 줄이는 배열 입력(FormArrayField)을 이 폼에 연결한다. 줄의 모양과 문구는 children이 그린다.
  * `add`를 주면 [추가] 버튼은 `rows.add`를 쓴다(상한·추가 전 검사 checkAdd·거절 칸 오류와 초점·새 줄 첫 입력칸 초점은 키트가 맡는다).
  * 줄 안 글자 칸의 Enter는 앱 설정(FormDefaults arrayRowEnter)을 따른다. 'add'면 줄들을 감싼 요소가 그 Enter를 받는다.
@@ -619,9 +628,9 @@ export function ArrayField({
   readonly add?: () => unknown;
   /** 추가 전 업무 검사. 거절이면 오류를 보일 칸과 문구를 돌려준다. */
   readonly checkAdd?: (items: readonly never[]) => FormArrayAddIssue | undefined;
-  readonly children: (rows: FormArrayRows<never>) => ReactNode;
+  readonly children: (rows: FormArrayRowsView<never>) => ReactNode;
 }) {
-  const { editor, arrayRowEnter } = useFormFieldContext();
+  const { editor, arrayRowEnter, formatError } = useFormFieldContext();
   const binding = useFormFieldBinding(editor, name);
   if (!binding.visible) return null;
   return (
@@ -634,8 +643,11 @@ export function ArrayField({
       checkAdd={checkAdd as never}
       rowEnter={arrayRowEnter}
     >
-      {(rows: FormArrayRows<unknown>) => {
-        const content = (children as unknown as (rows: FormArrayRows<unknown>) => ReactNode)(rows);
+      {({ errors, ...rows }: FormArrayRows<unknown>) => {
+        const content = (children as unknown as (rows: FormArrayRowsView<unknown>) => ReactNode)({
+          ...rows,
+          message: formatError(errors),
+        });
         // 새 줄 초점 범위와 'add' 정책의 Enter가 필요할 때만 감싼다(그 밖의 배열은 DOM을 바꾸지 않는다).
         return add === undefined && arrayRowEnter !== 'add' ? (
           content
