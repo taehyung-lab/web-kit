@@ -61,6 +61,8 @@ export interface FormMessages {
     readonly referenceConfirm: string;
     /** 준비된 선택지가 빈 배열일 때 열린 목록·목록 자리에 보이는 안내. 칸의 `emptyMessage`가 앞선다. */
     readonly noOptions: string;
+    /** 서버가 칸 하나를 거절했는데 앱 formatError가 그 문구를 고르지 않을 때 칸 아래 문구. */
+    readonly fieldInvalid: string;
     /** 선택 칸 값 중 준비된 전체 선택지에 없어 표시·제출에서 뺀 값의 수를 칸 아래에 알리는 문구. 없으면 알리지 않는다. */
     readonly choiceCleared?: (count: number) => string;
 }
@@ -219,6 +221,10 @@ declare function Checkbox({ onChange, ...field }: Omit<FormFieldProps, 'notice' 
 declare function FileField({ accept, ...field }: FormFieldProps & {
     readonly accept?: string;
 }): import("react").JSX.Element;
+/** 배열 하나의 줄과 목록 전체 오류 문구(폼의 formatError를 거친 문구). 원본 오류 값은 넘기지 않는다. */
+export type FormArrayRowsView<TItem> = Omit<FormArrayRows<TItem>, 'errors'> & {
+    readonly message: string | undefined;
+};
 /** 줄을 늘리고 줄이는 배열 입력(FormArrayField)을 이 폼에 연결한다. 줄의 모양과 문구는 children이 그린다. */
 declare function ArrayField({ name, minItems, maxItems, add, checkAdd, children, }: {
     readonly name: string;
@@ -228,7 +234,7 @@ declare function ArrayField({ name, minItems, maxItems, add, checkAdd, children,
     readonly add?: () => unknown;
     /** 추가 전 업무 검사. 거절이면 오류를 보일 칸과 문구. */
     readonly checkAdd?: (items: readonly never[]) => FormArrayAddIssue | undefined;
-    readonly children: (rows: FormArrayRows<never>) => ReactNode;
+    readonly children: (rows: FormArrayRowsView<never>) => ReactNode;
 }): import("react").JSX.Element | null;
 /**
  * 칸 묶음 하나(제목 있는 구역). `fields`(이 구역 칸의 정확한 경로나 접두)를 주면 접을 수 있는 구역이 된다:
@@ -350,7 +356,7 @@ export type TypedForm<T> = typeof FormRoot & {
         readonly maxItems?: number;
         readonly add?: () => unknown;
         readonly checkAdd?: (items: readonly (DeepValue<T, K> extends readonly (infer Item)[] ? Item : never)[]) => FormArrayAddIssue | undefined;
-        readonly children: (rows: FormArrayRows<DeepValue<T, K> extends readonly (infer Item)[] ? Item : never>) => ReactNode;
+        readonly children: (rows: FormArrayRowsView<DeepValue<T, K> extends readonly (infer Item)[] ? Item : never>) => ReactNode;
     }) => ReactNode;
     readonly Section: typeof Section;
     readonly Failure: typeof Failure;

@@ -47,20 +47,18 @@ function useLocked(editor: Pick<FieldEditor, 'form'>, name: string, disabled: bo
 function firstMessage(errors: readonly unknown[]): string | undefined {
   for (const error of errors) {
     if (typeof error === 'string') return error;
-    // 앱이 formatError로 문구를 고르지 않으면 서버 필드 오류는 검증 코드를 그대로 보인다.
-    const server = serverFieldError(error);
-    if (server !== undefined) return server.code;
+    if (serverFieldError(error) !== undefined) return undefined;
     if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') return error.message;
   }
   return undefined;
 }
 
 /**
- * 앱 formatError가 서버 필드 오류의 문구를 고르지 않으면(undefined) 검증 코드를 보인다.
- * 칸에 붙은 서버 오류는 폼 수준 한 줄을 숨기므로, 문구가 비면 사용자가 아무 안내도 받지 못한다.
+ * 칸 문구 변환. 앱 formatError(없으면 첫 문자열)가 서버 필드 오류의 문구를 고르지 않으면 폼 문구 fieldInvalid를 보인다.
+ * 칸에 붙은 서버 오류는 폼 수준 한 줄을 숨기므로 칸 문구가 비면 안 되고, 서버 원문·검증 코드는 사용자에게 보이지 않는다.
  */
-function withServerCode(formatError: (errors: readonly unknown[]) => string | undefined) {
-  return (errors: readonly unknown[]) => formatError(errors) ?? serverFieldError(errors[0])?.code;
+function fieldErrorText(formatError: (errors: readonly unknown[]) => string | undefined, fieldInvalid: string) {
+  return (errors: readonly unknown[]) => formatError(errors) ?? (serverFieldError(errors[0]) === undefined ? undefined : fieldInvalid);
 }
 
 /** 저장 요청 또는 저장 뒤 완료 처리(이동 등)가 진행 중인가. 이 동안 버튼은 잠기고 저장 버튼 옆에 진행 표시가 선다. */
@@ -70,7 +68,15 @@ function inProgress(editor: AnyEditor): boolean {
 
 
 /** 폼 등록·최신 상태 알림·제출 전파 차단·버튼 기억을 연결한다. */
-export function useFormRootBinding(editor: AnyEditor, protect = true, formatError?: (errors: readonly unknown[]) => string | undefined) {
+/**
+ * fieldInvalid: 서버 필드 오류를 앱 formatError가 문구로 바꾸지 않을 때 칸에 보일 폼 문구(registry FormMessages.fieldInvalid).
+ */
+export function useFormRootBinding(
+  editor: AnyEditor,
+  protect: boolean,
+  formatError: ((errors: readonly unknown[]) => string | undefined) | undefined,
+  fieldInvalid: string,
+) {
   const owner = useContext(GuardContext);
   if (protect && owner === undefined) throw new Error('<Form> requires <FormGuard> (or protect={false})');
   const scope = useContext(ScopeContext);
@@ -91,8 +97,8 @@ export function useFormRootBinding(editor: AnyEditor, protect = true, formatErro
   useLayoutEffect(() => {
     owner?.changed();
   }, [owner, editor.isDirty, editor.isSaving, editor.identity]);
-  // 칸 문구 변환은 모든 칸이 context로 읽으므로 앱 formatError가 같으면 같은 함수로 둔다(새 함수면 모든 칸이 다시 그려진다).
-  const resolvedFormatError = useMemo(() => (formatError === undefined ? firstMessage : withServerCode(formatError)), [formatError]);
+  // 칸 문구 변환은 모든 칸이 context로 읽으므로 앱 formatError·문구가 같으면 같은 함수로 둔다(새 함수면 모든 칸이 다시 그려진다).
+  const resolvedFormatError = useMemo(() => fieldErrorText(formatError ?? firstMessage, fieldInvalid), [formatError, fieldInvalid]);
   return { submitOrigin, formatError: resolvedFormatError, formProps: { noValidate: true,
     onSubmit: (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();

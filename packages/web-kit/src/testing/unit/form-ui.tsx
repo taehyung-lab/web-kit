@@ -187,11 +187,70 @@ it(title('G117', 'F4 서버 필드 오류는 연결이 없어도 같은 경로 �
   await screen.findByText('연락처 거절');
   expect(screen.queryByText('저장 실패 한 줄')).toBeNull();
 
-  // 앱 formatError가 서버 오류의 문구를 고르지 않으면 검증 코드를 보인다(칸이 빈 채 폼 한 줄도 숨지 않게).
+  // 앱 formatError가 서버 오류의 문구를 고르지 않으면 폼 문구 fieldInvalid다(칸이 비지 않고, 검증 코드·서버 원문은 보이지 않는다).
   formatError = firstText;
   await submit(rejected({ field: 'name', code: 'NotBlank' }));
-  await screen.findByText('NotBlank');
+  await screen.findByText(copy.defaultFormMessages.fieldInvalid);
   expect(screen.getByRole('textbox', { name: '이름' }).getAttribute('aria-invalid')).toBe('true');
+  expect(screen.queryByText('NotBlank')).toBeNull();
+});
+
+it(title('G118', 'F4 목록 전체 오류(줄 수 검사·서버가 배열 이름으로 거절)는 Form.Array가 폼 formatError를 거친 문구(rows.message)로 넘기고, 고르지 않은 서버 오류는 fieldInvalid다'), async () => {
+  const listSchema = z.object({ tags: z.array(z.object({ name: z.string() })).min(1, '줄 필요') });
+  type ListValues = z.input<typeof listSchema>;
+  const L = Form.of<ListValues>();
+  let failure: unknown;
+  /** schema 검사 오류(문구를 가진 issue)의 문구. */
+  const issueText = (error: unknown) =>
+    typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string' ? error.message : undefined;
+  let formatError = (errors: readonly unknown[]) => {
+    const server = serverFieldError(errors[0]);
+    return server === undefined ? issueText(errors[0]) : `규칙:${server.code}`;
+  };
+  function Screen({ start }: { readonly start: ListValues }) {
+    const editor = useSaveForm({
+      schema: listSchema,
+      source: { id: 1, values: start },
+      save: async () => {
+        throw failure;
+      },
+    });
+    return (
+      <L editor={editor} formatError={formatError}>
+        <L.Array name="tags">
+          {(rows) => (
+            <div>
+              {rows.items.map((_, index) => (
+                <L.Text key={index} name={`tags[${index}].name`} label={`태그 ${index + 1}`} />
+              ))}
+              {rows.message !== undefined && <p data-testid="list-message">{rows.message}</p>}
+            </div>
+          )}
+        </L.Array>
+        <L.Submit />
+      </L>
+    );
+  }
+  const submit = async (start: ListValues, next?: unknown) => {
+    failure = next;
+    cleanup();
+    await mount(() => <Screen start={start} />);
+    await act(async () => fireEvent.click(screen.getByText('저장')));
+  };
+
+  // 줄 수 검사(schema)의 목록 오류는 formatError가 고른 문구다.
+  await submit({ tags: [] });
+  expect((await screen.findByTestId('list-message')).textContent).toBe('줄 필요');
+
+  // 서버가 배열 이름(tags)으로 거절하면 같은 formatError가 검증 코드로 고른 문구다.
+  await submit({ tags: [{ name: 'a' }] }, new RequestFailure({ kind: 'validation', status: 400, fieldErrors: [{ field: 'tags', code: 'Size' }] }));
+  expect((await screen.findByTestId('list-message')).textContent).toBe('규칙:Size');
+
+  // 앱이 고르지 않으면 폼 문구 fieldInvalid이고 검증 코드는 보이지 않는다.
+  formatError = (errors) => issueText(errors[0]);
+  await submit({ tags: [{ name: 'a' }] }, new RequestFailure({ kind: 'validation', status: 400, fieldErrors: [{ field: 'tags', code: 'Size' }] }));
+  expect((await screen.findByTestId('list-message')).textContent).toBe(copy.defaultFormMessages.fieldInvalid);
+  expect(screen.queryByText('Size')).toBeNull();
 });
 
 it(title('G065','F5 입력칸을 프로젝트 부품으로 바꿔도 값·검증·오류 focus가 그대로다'), async () => {
@@ -747,7 +806,7 @@ it(title('G111', '앱 기본 문구만 공급한 영어 앱의 폼은 문구 pro
     saveFailed: 'Could not save.', completionFailed: 'Saved, but the next step failed.', retry: 'Retry', loading: 'Loading', optionsFailed: 'Could not load options.',
     choose: 'Choose', submit: 'Save', cancel: 'Back', confirmTitle: 'Save this?', confirm: 'Save now', savedTitle: 'Saved.', savedConfirm: 'Done',
     removeFile: 'Remove file', count: (current, max) => `${current} of ${max}`, sectionErrors: (count) => `${count} errors`,
-    referenceTitle: (count) => `Used in ${count} places. Clean up?`, referenceConfirm: 'Clean up', noOptions: 'No options.',
+    referenceTitle: (count) => `Used in ${count} places. Clean up?`, referenceConfirm: 'Clean up', noOptions: 'No options.', fieldInvalid: 'Check this value.',
   };
   // 프로젝트의 번역 참조('i18n:' 표식)를 그 앱 언어로 해소한다. 무엇으로 번역할지는 프로젝트가 정한다.
   const references = createFormMessages('i18n:');

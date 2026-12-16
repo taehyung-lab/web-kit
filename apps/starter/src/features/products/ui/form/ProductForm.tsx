@@ -2,7 +2,6 @@
 import { Button } from '@/shared/ui/button';
 import { Form } from '@/shared/ui/web-kit/form/form';
 import { useTranslation } from 'react-i18next';
-import { useFieldMessage } from '@/shared/lib/form-messages';
 import type { CategoryOptions } from '../../model/use-category-options';
 import { OPTION_LIMITS, type ProductFormValues } from '../../model/form/product-form';
 import { PRODUCT_STATUSES } from '../../model/product';
@@ -22,7 +21,6 @@ export function ProductFields({
   readonly categories: CategoryOptions;
 }) {
   const { t } = useTranslation();
-  const message = useFieldMessage();
   return (
     <>
       <F.Failure />
@@ -73,7 +71,7 @@ export function ProductFields({
               <Button variant="outline" disabled={!rows.canAdd} onClick={add}>
                 {t('products.form.addOption')}
               </Button>
-              {message(rows.errors) && <p role="alert">{message(rows.errors)}</p>}
+              {rows.message && <p role="alert">{rows.message}</p>}
             </F.Section>
           );
         }}

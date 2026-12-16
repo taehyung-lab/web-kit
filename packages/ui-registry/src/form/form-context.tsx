@@ -32,6 +32,11 @@ export interface FormMessages {
   /** 준비된 선택지가 빈 배열일 때 열린 목록·목록 자리에 보이는 안내. 칸의 `emptyMessage`가 앞선다. */
   readonly noOptions: string;
   /**
+   * 서버가 칸 하나를 거절했는데(검증 실패의 필드 오류) 앱 formatError가 그 문구를 고르지 않을 때 칸 아래 문구.
+   * 서버 원문·검증 코드는 사용자에게 보이지 않으므로 이 문구가 대신한다.
+   */
+  readonly fieldInvalid: string;
+  /**
    * 선택 칸(Form.Choice·Form.Select)의 값 중 준비된 전체 선택지에 없어 표시·제출에서 뺀 값의 수를 칸 아래에 알리는 문구.
    * 선택이다: 없으면 알리지 않는다(값은 그대로 뺀다). 칸의 `notice`가 앞선다.
    */
@@ -58,6 +63,7 @@ export const defaultFormMessages: FormMessages = {
   referenceTitle: (count: number) => `${count}곳에서 쓰고 있습니다. 함께 정리할까요?`,
   referenceConfirm: '함께 정리',
   noOptions: '선택지가 없습니다.',
+  fieldInvalid: '입력 값을 확인해 주세요.',
 };
 
 /** 실패가 보이는 자리. save는 저장 실패 한 줄, completion은 저장 뒤 완료 처리 실패, options는 선택지 조회 실패다. */
@@ -68,7 +74,10 @@ export type RenderFormFailure = (
   place: FormFailurePlace
 ) => ReactNode | null | undefined;
 
-/** 칸 오류 값(문자열·번역 참조 등)을 표시 문구로 바꾼다. undefined면 그 칸에 문구를 그리지 않는다. */
+/**
+ * 칸 오류 값(문자열·번역 참조·서버 필드 오류 등)을 표시 문구로 바꾼다. undefined면 그 칸에 문구를 그리지 않는다.
+ * 서버 필드 오류(serverFieldError)에 undefined를 돌려주면 폼 문구 fieldInvalid가 보인다.
+ */
 export type FormatFieldError = (errors: readonly unknown[]) => string | undefined;
 
 /** 앱 기본값. messages는 전체 집합이고, formatError·renderFailure는 없으면 키트 동작(첫 문자열·키트 문구)이다. */
