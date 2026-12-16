@@ -91,7 +91,9 @@ export function useFormRootBinding(editor: AnyEditor, protect = true, formatErro
   useLayoutEffect(() => {
     owner?.changed();
   }, [owner, editor.isDirty, editor.isSaving, editor.identity]);
-  return { submitOrigin, formatError: formatError === undefined ? firstMessage : withServerCode(formatError), formProps: { noValidate: true,
+  // 칸 문구 변환은 모든 칸이 context로 읽으므로 앱 formatError가 같으면 같은 함수로 둔다(새 함수면 모든 칸이 다시 그려진다).
+  const resolvedFormatError = useMemo(() => (formatError === undefined ? firstMessage : withServerCode(formatError)), [formatError]);
+  return { submitOrigin, formatError: resolvedFormatError, formProps: { noValidate: true,
     onSubmit: (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       event.stopPropagation();

@@ -2,12 +2,12 @@
 // 파일 책임: 칸이 많은 폼에서 글자 하나를 칠 때 드는 일을 센다. 걸린 시간은 실행 환경마다 흔들리므로
 // 다시 그린 칸 수(render-watch)와 schema 검증 횟수로 잰다. 줄이 늘어도 한 글자의 일은 늘지 않아야 한다.
 import { watchRenders } from '../src/testing/render-watch';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import type { StandardSchemaV1 } from '@tanstack/react-form';
 import { afterEach, expect, it } from 'vitest';
 import { z } from 'zod';
-import { useSaveForm, type ConditionalField } from '../src/form';
+import { useFormRootBinding, useSaveForm, type ConditionalField } from '../src/form';
 import { Form, FormDefaults, defaultFormMessages } from '../../ui-registry/src/form/form';
 import { DialogDefaults, defaultDialogLabels } from '../../ui-registry/src/dialog';
 
@@ -44,6 +44,9 @@ function countedSchema() {
   return { schema, counter };
 }
 
+/** 앱이 주는 칸 문구 변환(실제 앱처럼 FormDefaults에 둔다). 키트가 이것을 감싸도 칸마다 다시 그리지 않아야 한다. */
+const appFormatError = (errors: readonly unknown[]) => (typeof errors[0] === 'string' ? errors[0] : undefined);
+
 async function mount(
   schema: StandardSchemaV1<Values, Values>,
   rows = 30,
@@ -69,7 +72,7 @@ async function mount(
   }
   const root = createRootRoute({ component: () => (
       <DialogDefaults labels={defaultDialogLabels}>
-        <FormDefaults messages={defaultFormMessages}>
+        <FormDefaults messages={defaultFormMessages} formatError={appFormatError}>
           <Editor />
         </FormDefaults>
       </DialogDefaults>
@@ -129,4 +132,12 @@ it('줄 이름을 채운 뒤에도 필수 표시는 그대로다(값이 있는 �
   expect(screen.getByRole('textbox', { name: '연락처' }).getAttribute('aria-required')).toBe('false');
   fireEvent.click(screen.getByLabelText('필요', { exact: false }));
   expect(screen.getByRole('textbox', { name: '연락처' }).getAttribute('aria-required')).toBe('true');
+});
+
+it('앱 formatError가 같으면 폼이 다시 그려져도 칸 문구 변환은 같은 함수다(줄 추가처럼 폼 전체가 다시 그려질 때 다른 칸을 다시 그리지 않게)', () => {
+  const editor = { isDirty: false, isSaving: false, identity: 1 } as unknown as Parameters<typeof useFormRootBinding>[0];
+  const { result, rerender } = renderHook(() => useFormRootBinding(editor, false, appFormatError));
+  const first = result.current.formatError;
+  rerender();
+  expect(result.current.formatError).toBe(first);
 });
