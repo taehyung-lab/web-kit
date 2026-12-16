@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { RequestFailure } from '../../failure';
 import { DiscardSaveAttempt, useSaveForm, type SaveFormOptions } from '../../form/save-form';
 import { createFormMessages } from '../../form/messages';
+import { serverFieldError } from '../../form/server-field';
 import type * as Contract0 from '../contracts/form/ui';
 import { conformanceTitle, type ConformanceTarget } from '../target.mjs';
 import { formDefaultsWrapper, renderUnder, type FormDefaultsParts } from '../copy-defaults';
@@ -36,6 +37,8 @@ const schema = z
 type Values = z.input<typeof schema>;
 const values: Values = { name: 'A', contact: '', needed: false, kind: 'x' };
 const F = Form.of<Values>();
+/** 문자열로 저장된 칸 오류(schema 문구)를 그대로 보인다. */
+const firstText = (error: unknown) => (typeof error === 'string' ? error : undefined);
 /** 화면 낭독기가 읽는 영역(aria-live)의 글자. 선택 요약의 배치와 무관하게 읽히는 내용을 본다. */
 const announcedSelection = () => Array.from(document.querySelectorAll('[aria-live]')).map((node) => node.textContent ?? '').join(' ');
 
@@ -123,7 +126,70 @@ it(title('G064', 'F4(5단계 교정) 서버 필드 오류가 고칠 수 없는(d
   expect(screen.queryByText('연락처 거절')).toBeNull();
 });
 
-it(title('G065', 'F5 입력칸을 프로젝트 부품으로 바꿔도 값·검증·오류 focus가 그대로다'), async () => {
+it(title('G117', 'F4 서버 필드 오류는 연결이 없어도 같은 경로 칸에 붙고, 문구는 앱 formatError가 검증 코드로 고른다. 경로만 바꾼 연결도 같고, 문구를 준 연결은 그 문구다'), async () => {
+  let failure: unknown = new RequestFailure({
+    kind: 'validation',
+    status: 400,
+    fieldErrors: [{ field: 'name', code: 'NotBlank' }, { field: 'phone', code: 'Size' }, { field: 'memo', code: 'Size' }],
+  });
+  const formatError = (errors: readonly unknown[]) => {
+    const server = serverFieldError(errors[0]);
+    return server === undefined ? firstText(errors[0]) : `규칙:${server.code}`;
+  };
+  function Screen() {
+    const editor = useSaveForm({
+      schema,
+      source: { id: 1, values: { ...values, needed: true, contact: 'x' } },
+      save: async () => {
+        throw failure;
+      },
+      // 서버 phone → 폼 contact(문구는 고르지 않음). 그 밖은 연결하지 않는다.
+      fieldError: (error) => (error.field === 'phone' ? { field: 'contact' } : undefined),
+    });
+    return (
+      <F editor={editor} formatError={formatError} renderFailure={() => '저장 실패 한 줄'}>
+        <F.Failure />
+        <F.Text name="name" label="이름" />
+        <F.Text name="contact" label="연락처" />
+        <F.Submit />
+      </F>
+    );
+  }
+  await mount(() => <Screen />);
+  await act(async () => fireEvent.click(screen.getByText('저장')));
+  await screen.findByText('규칙:NotBlank');
+  expect(screen.getByRole('textbox', { name: '이름' }).getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByText('규칙:Size')).not.toBeNull();
+  // 폼에 없는 memo는 칸에 붙지 못해 폼 한 줄로 남는다.
+  expect(screen.getByText('저장 실패 한 줄')).not.toBeNull();
+  // 연결이 문구를 주면 그 문구다.
+  failure = new RequestFailure({ kind: 'validation', status: 400, fieldErrors: [{ field: 'phone', code: 'Size' }] });
+  cleanup();
+  function Worded() {
+    const editor = useSaveForm({
+      schema,
+      source: { id: 1, values: { ...values, needed: true, contact: 'x' } },
+      save: async () => {
+        throw failure;
+      },
+      fieldError: (error) => (error.field === 'phone' ? { field: 'contact', message: '연락처 거절' } : undefined),
+    });
+    return (
+      <F editor={editor} formatError={formatError} renderFailure={() => '저장 실패 한 줄'}>
+        <F.Failure />
+        <F.Text name="name" label="이름" />
+        <F.Text name="contact" label="연락처" />
+        <F.Submit />
+      </F>
+    );
+  }
+  await mount(() => <Worded />);
+  await act(async () => fireEvent.click(screen.getByText('저장')));
+  await screen.findByText('연락처 거절');
+  expect(screen.queryByText('저장 실패 한 줄')).toBeNull();
+});
+
+it(title('G065','F5 입력칸을 프로젝트 부품으로 바꿔도 값·검증·오류 focus가 그대로다'), async () => {
   const save = vi.fn(async () => undefined);
   function Custom() {
     const editor = useSaveForm({ schema, source: { id: 1, values }, save });

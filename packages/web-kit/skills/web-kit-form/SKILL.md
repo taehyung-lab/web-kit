@@ -53,7 +53,7 @@ description: 등록·수정·대화창 폼의 저장·저장 뒤 추가 작업·
 
 - `DialogDefaults labels={{ close, confirm, cancel }} confirmation?={{ renderFailure?, completionMessage?, retryLabel?, canSendAgain? }}`: 이 아래 `Dialog`·`ConfirmDialog`·`AlertDialog`(폼·목록 일괄 작업·이탈 확인이 그리는 창 포함)의 기본 버튼·진행 문구와 `ConfirmationDialog`의 실패·완료 문구. 창에 준 `closeLabel`·`confirmLabel`·`cancelLabel`·`pendingLabel`·`renderFailure`·`completionMessage`·`retryLabel`이 그 창에서만 앞선다. 폼 없이 대화창만 설치한 앱도 이것만 둔다.
 - 실패 뒤 버튼: `confirmation.canSendAgain(failure)`는 "요청이 이 실패로 끝났을 때 같은 요청을 다시 보내도 되는가"의 앱 판정이다(받는 값은 요청이 던진 실패 그대로). 앱이 이 한 곳에서 선언하고 `ConfirmationDialog`와 목록 일괄 작업 확인창(web-kit-list)이 같이 쓴다. 키트가 상태를 이 순서로 정한다(`/dialog`의 `AfterFailure`, `confirmationAfterFailure(state, canSendAgain)`): 요청은 성공하고 완료 처리(이동 등)만 실패했으면 판정과 상관없이 완료 처리만 다시 시도(`retry-completion`), 요청이 실패했으면 판정이 거절할 때 실행 버튼을 빼고 [닫기]만 남기고 초점을 [닫기]에 둔다(`close`, registry `ConfirmDialog closeOnly`), 허용하면 같은 요청을 다시 보낸다(`retry`). 선언하지 않으면 늘 `retry`다(기존 동작). 화면마다 판정을 다시 계산하지 않는다.
-- `FormDefaults messages formatError? renderFailure?`: 이 아래 모든 `<Form>`의 문구(`FormMessages` 전체)·칸 오류 해소·실패 문구. `formatError`가 없으면 첫 문자열 오류, `renderFailure`가 없으면 키트 문구(`messages.saveFailed` 등)다. 폼의 확인창도 대화창 부품이므로 `DialogDefaults`도 함께 둔다.
+- `FormDefaults messages formatError? renderFailure?`: 이 아래 모든 `<Form>`의 문구(`FormMessages` 전체)·칸 오류 해소·실패 문구. `formatError`가 없으면 첫 문자열 오류(서버 필드 오류는 검증 코드), `renderFailure`가 없으면 키트 문구(`messages.saveFailed` 등)다. 폼의 확인창도 대화창 부품이므로 `DialogDefaults`도 함께 둔다.
 - `FormGuard messages`: 이탈 확인 문구 전체(`navigate`·`cancel`·`navigationFailed`).
 - 목록·상세의 앱 기본값은 registry `list`의 `ListDefaults`([web-kit-list](../web-kit-list/SKILL.md))·registry `record`의 `RecordViewDefaults`([web-kit-record](../web-kit-record/SKILL.md))로 같은 자리에 둔다. 이 둘은 일부 문구만 받아도 되며 빠진 키는 키트 기본(한국어) 문구다. 다른 언어 앱은 화면에 보이는 키를 모두 준다.
 - 문구 집합은 모두 전체를 받는다(참조 정리 확인창 `referenceTitle(count)`·`referenceConfirm` 포함). 키트에 문구가 늘면 소비 앱 타입 검사가 실패하므로 빠진 문구가 조용히 다른 언어로 보이지 않는다. 한국어 앱은 복사본이 내보내는 `defaultFormMessages`·`defaultDialogLabels`·`defaultFormGuardMessages`를 그대로 넘긴다.
@@ -92,7 +92,7 @@ headless는 화면 배치 없이 상태와 연결 함수만 쓰는 방식이다.
 - `save(values, submitted)`: 서버가 저장 결과를 주면 폼 값으로 바꿔 `{ saved }`로 돌려준다. 요청 전에 화면 절차가 거절하면(먼저 조회가 필요한 검사·업로드 실패·확인창 취소) `throw new FormRejection(칸 목록 [{ field, message }], root?)`. 서버가 칸 정보(필드 오류) 없이 업무 거절로 답한 실패를 칸으로 보이는 일은 `save` 안의 try/catch가 아니라 아래 `rejectedField`로 선언한다. 저장이 일부라도 반영됐을 수 있는 실패에는 쓰지 않는다. 키트가 서버 필드 오류와 같은 길로 처리하므로(아래 「실패」) 화면이 칸에 오류를 직접 붙이거나 구역을 열거나 포커스를 예약하지 않는다.
 - 필요할 때만 선언하는 것:
   - `confirm`: 유효한 제출을 확인 대기로 보낸다. 켜면 `<Form confirm>` 내용이 필수다(위 「저장 확인창」).
-  - `fieldError`: 서버 필드를 폼 경로와 문구로 바꾼다. 돌려준 경로는 제출 때 기준이고, 그 뒤 줄 작업은 키트가 따라간다.
+  - `fieldError`: 서버 필드 오류 가운데 기본 연결과 다른 것만 폼 경로·문구로 바꾼다. 기본 연결(옵션 없음 또는 `undefined`)은 서버 경로와 같은 폼 경로의 칸에 붙이고, 칸에는 문구 대신 검증 코드를 둔다. 문구는 앱 기본값(`FormDefaults`)의 `formatError`가 `serverFieldError(errors[0])`로 검증 코드를 읽어 고른다(고르지 않으면 검증 코드가 그대로 보인다). `{ field }`만 돌려주면 경로만 바꾸고 문구는 기본과 같으며, `message`를 주면 그 문구다. 돌려준 경로는 제출 때 기준이고, 그 뒤 줄 작업은 키트가 따라간다. 칸에 붙지 못한 오류(폼에 없는 경로·숨은 칸·고칠 수 없는 칸·제출 뒤 바뀐 값)는 폼 수준 실패로 남는다.
   - `rejectedField(failure)`: 서버가 칸 정보 없이 거절한 저장 실패(예: 결과 코드·세부 코드가 "이미 있는 아이디")를 `{ field, message }`로 바꾼다. 키트는 반영되지 않은 것이 확정되고(`resultUnknown` 아님) 서버 필드 오류가 없는 `RequestFailure`에만 부른다. 돌려준 칸에는 `FormRejection`과 같은 규칙으로 붙이고 폼 수준에는 남기지 않는다. 칸에 붙지 못하면(칸이 없거나 숨었거나 제출 뒤 값이 바뀜) 원래 실패가 폼 수준에 남는다. `undefined`면 원래 실패 그대로다.
   - `reveal(fields)`: 키트 구역(`Form.Section fields`·`FormSection`)이 아닌 프로젝트 고유의 접힌 영역(탭 등)을 오류 포커스 전에 연다. 거절마다(클라이언트 검증 실패·서버 필드 오류 도착(늦은 도착 포함)·`FormRejection`) 실패 칸 목록으로 한 번 불린다. 제출 횟수를 세어 열지 않는다. 키트 구역은 스스로 열린다.
   - `onSaved(result)`: 이동·알림·추가 요청. 저장 함수가 돌려준 값을 그대로 받는다(등록 뒤 새 id 등). 완료 재시도도 처음과 같은 결과 객체(`Object.is`)를 받으므로, 완료 중 이미 한 일(안내 등)을 그 객체에 표시해 재시도에서 건너뛸 수 있다. Promise를 반환해 후속 완료까지 잠금을 유지한다. 일반 오류를 던지면 `completionFailure`이며 `Form.Failure`의 재시도(또는 `complete()`)는 저장 없이 후속만 다시 실행한다. 이미 시작한 프로젝트 async 함수 안의 추가 부수효과 취소와 여러 후속 요청 중 일부 성공의 중복 방지는 프로젝트가 책임진다.
@@ -156,7 +156,7 @@ headless는 화면 배치 없이 상태와 연결 함수만 쓰는 방식이다.
 
 - headless 화면도 패키지 hook·Provider의 확인창·이탈 판정을 표현에 연결한다(이탈은 `useLeave`·`FormGuard`의 판정). registry 폼을 쓰는 화면에는 별도 보호를 겹치지 않는다. `onSaved`가 불리는 순간 화면은 이미 저장 결과를 반영한다(저장 중 입력이 그대로면 clean, 바뀌었으면 입력을 보존한 dirty). 그러므로 저장 직후 이동에서 이탈 보호를 우회하지 않는다.
 - 오류 문구는 `createFormMessages(prefix)`로 번역 참조를 저장하고, 렌더할 때 해소한다.
-- 서버 필드 이름과 폼 경로의 대응은 `fieldError`가, 칸 정보 없는 서버 거절과 칸의 대응은 `rejectedField`가 정한다.
+- 서버 필드 이름이 폼 경로와 같으면 연결을 적지 않는다. 다를 때만 `fieldError`가 대응을 정하고, 칸 정보 없는 서버 거절과 칸의 대응은 `rejectedField`가 정한다. 검증 코드별 문구는 폼마다 두지 않고 앱의 `formatError` 한 곳에서 고른다.
 
 ## 폼 없는 확인 실행
 

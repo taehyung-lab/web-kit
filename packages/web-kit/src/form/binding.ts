@@ -7,6 +7,7 @@ import { createContext, createElement, useCallback, useContext, useEffect, useLa
 import { requestFormChange, writeFormValues } from './references';
 import { createFormNavigation, type FormNavigation as Navigation, type LeaveReason } from './navigation';
 import { lockField, type SaveFormEditor } from './save-form';
+import { serverFieldError } from './server-field';
 type AnyEditor = SaveFormEditor<any, any>;
 type FieldEditor = Pick<AnyEditor, 'form' | 'fieldId' | 'isRequired' | 'isVisible' | 'registerChoice' | 'choiceRevisionStore' | 'clearOnChange'>;
 const GuardContext = createContext<Navigation | undefined>(undefined);
@@ -46,6 +47,9 @@ function useLocked(editor: Pick<FieldEditor, 'form'>, name: string, disabled: bo
 function firstMessage(errors: readonly unknown[]): string | undefined {
   for (const error of errors) {
     if (typeof error === 'string') return error;
+    // 앱이 formatError로 문구를 고르지 않으면 서버 필드 오류는 검증 코드를 그대로 보인다.
+    const server = serverFieldError(error);
+    if (server !== undefined) return server.code;
     if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') return error.message;
   }
   return undefined;

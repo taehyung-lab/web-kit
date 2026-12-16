@@ -2,6 +2,7 @@
 export { useSaveForm, formFieldControlId, FormRejection, DiscardSaveAttempt, type SaveFormEditor, type SaveFormOptions, type SaveStage, type SaveStep, type SaveSteps, type SecondarySave } from './save-form';
 
 export { createFormMessages } from './messages';
+export { serverFieldError } from './server-field';
 
 export { FormArrayField, useFormArrayAddIssue, type ArrayForm, type FormArrayAddIssue, type FormArrayRowEnter, type FormArrayRows } from './array';
 

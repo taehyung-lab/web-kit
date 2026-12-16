@@ -21,6 +21,7 @@ import { useLifetime, useVisit } from '../lifetime';
 import type { CompletionStep } from '../completion';
 import { fieldIsHidden, projectConditionalFields, useConditionalFields, type ConditionalField } from './conditional';
 import { followRows, rowMark } from './rows';
+import { markServerFieldError } from './server-field';
 import { revealFormSections } from './sections';
 import { useFormReferences, referenceIssues, type FormReference, type ReferenceChange } from './references';
 
@@ -68,10 +69,12 @@ export interface SaveFormOptions<
    */
   readonly save: (values: TOutput, submitted: TInput, step: SaveStep) => Promise<TResult>;
   /**
-   * 서버 필드 오류를 폼 경로와 표시 문구로 바꾼다. undefined면 붙이지 않는다.
+   * 서버 필드 오류 가운데 기본 연결과 다른 것만 폼 경로·문구로 바꾼다.
+   * 기본 연결(이 함수가 없거나 undefined를 돌려줌)은 서버 경로와 같은 폼 경로의 칸에 붙이고, 문구는 앱의 formatError가
+   * 검증 코드로 고른다(`serverFieldError`). message를 빼면 경로만 바꾸고 문구는 기본과 같다.
    * 돌려준 경로는 제출 때 기준이다. 그 뒤 키트 줄 작업으로 줄이 옮겨졌으면 키트가 지금 위치로 옮긴다.
    */
-  readonly fieldError?: (error: FieldError) => { readonly field: DeepKeys<TInput>; readonly message: string } | undefined;
+  readonly fieldError?: (error: FieldError) => { readonly field: DeepKeys<TInput>; readonly message?: string } | undefined;
   /**
    * 서버가 칸 정보 없이 거절한 저장 실패를 칸과 표시 문구로 바꾼다(예: 결과 코드·세부 코드가 "이 아이디는 이미 있음").
    * save가 던진 실패 가운데 반영되지 않은 것이 확정되고(resultUnknown 아님) 서버 필드 오류가 없는 것에만 부른다.
@@ -521,7 +524,7 @@ export function useSaveForm<
   }
 
   /**
-   * 거절의 칸 오류(서버 필드 오류는 fieldError로 바꾼 것, 화면 절차 거절은 FormRejection.fields)를 같은 규칙으로 붙인다:
+   * 거절의 칸 오류(서버 필드 오류는 fieldError로 바꾼 것 또는 같은 경로, 화면 절차 거절은 FormRejection.fields)를 같은 규칙으로 붙인다:
    * 제출 값과 지금 값이 같은 칸에만 붙이고, 배열 경로는 제출 뒤 줄 작업(mark 이후 기록)을 따라 지금 위치로 옮긴다. 그 줄이 지워졌으면 붙이지 않는다.
    * 붙인 칸, 붙이지 못한 서버 오류, 붙이지 못한 화면 절차 거절 칸이 있었는지를 돌려준다.
    */
@@ -529,9 +532,13 @@ export function useSaveForm<
     const attached: string[] = [];
     const unattached: FieldError[] = [];
     let missed = false;
-    const entries: { readonly item?: FieldError; readonly target: { readonly field: string; readonly message: string } | undefined }[] =
+    const entries: { readonly item?: FieldError; readonly target: { readonly field: string; readonly message: unknown } | undefined }[] =
       isRequestFailure(error)
-        ? error.fieldErrors.map((item) => ({ item, target: latest.current.fieldError?.(item) }))
+        ? error.fieldErrors.map((item) => {
+            const mapped = latest.current.fieldError?.(item);
+            // 문구를 고르지 않은 서버 오류는 검증 코드 그대로 칸에 두고, 그릴 때 앱의 formatError가 문구로 바꾼다.
+            return { item, target: { field: mapped?.field ?? item.field, message: mapped?.message ?? markServerFieldError(item) } };
+          })
         : error instanceof FormRejection
           ? error.fields.map((target) => ({ target }))
           : [];
