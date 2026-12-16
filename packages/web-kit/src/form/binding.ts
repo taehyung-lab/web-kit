@@ -7,6 +7,7 @@ import { createContext, createElement, useCallback, useContext, useEffect, useLa
 import { requestFormChange, writeFormValues } from './references';
 import { createFormNavigation, type FormNavigation as Navigation, type LeaveReason } from './navigation';
 import { lockField, type SaveFormEditor } from './save-form';
+import { serverFieldError } from './server-field';
 type AnyEditor = SaveFormEditor<any, any>;
 type FieldEditor = Pick<AnyEditor, 'form' | 'fieldId' | 'isRequired' | 'isVisible' | 'registerChoice' | 'choiceRevisionStore' | 'clearOnChange'>;
 const GuardContext = createContext<Navigation | undefined>(undefined);
@@ -46,9 +47,20 @@ function useLocked(editor: Pick<FieldEditor, 'form'>, name: string, disabled: bo
 function firstMessage(errors: readonly unknown[]): string | undefined {
   for (const error of errors) {
     if (typeof error === 'string') return error;
+    // 앱이 formatError로 문구를 고르지 않으면 서버 필드 오류는 검증 코드를 그대로 보인다.
+    const server = serverFieldError(error);
+    if (server !== undefined) return server.code;
     if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') return error.message;
   }
   return undefined;
+}
+
+/**
+ * 앱 formatError가 서버 필드 오류의 문구를 고르지 않으면(undefined) 검증 코드를 보인다.
+ * 칸에 붙은 서버 오류는 폼 수준 한 줄을 숨기므로, 문구가 비면 사용자가 아무 안내도 받지 못한다.
+ */
+function withServerCode(formatError: (errors: readonly unknown[]) => string | undefined) {
+  return (errors: readonly unknown[]) => formatError(errors) ?? serverFieldError(errors[0])?.code;
 }
 
 /** 저장 요청 또는 저장 뒤 완료 처리(이동 등)가 진행 중인가. 이 동안 버튼은 잠기고 저장 버튼 옆에 진행 표시가 선다. */
@@ -79,7 +91,9 @@ export function useFormRootBinding(editor: AnyEditor, protect = true, formatErro
   useLayoutEffect(() => {
     owner?.changed();
   }, [owner, editor.isDirty, editor.isSaving, editor.identity]);
-  return { submitOrigin, formatError: formatError ?? firstMessage, formProps: { noValidate: true,
+  // 칸 문구 변환은 모든 칸이 context로 읽으므로 앱 formatError가 같으면 같은 함수로 둔다(새 함수면 모든 칸이 다시 그려진다).
+  const resolvedFormatError = useMemo(() => (formatError === undefined ? firstMessage : withServerCode(formatError)), [formatError]);
+  return { submitOrigin, formatError: resolvedFormatError, formProps: { noValidate: true,
     onSubmit: (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       event.stopPropagation();

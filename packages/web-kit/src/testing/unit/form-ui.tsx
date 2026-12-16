@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { RequestFailure } from '../../failure';
 import { DiscardSaveAttempt, useSaveForm, type SaveFormOptions } from '../../form/save-form';
 import { createFormMessages } from '../../form/messages';
+import { serverFieldError } from '../../form/server-field';
 import type * as Contract0 from '../contracts/form/ui';
 import { conformanceTitle, type ConformanceTarget } from '../target.mjs';
 import { formDefaultsWrapper, renderUnder, type FormDefaultsParts } from '../copy-defaults';
@@ -36,6 +37,8 @@ const schema = z
 type Values = z.input<typeof schema>;
 const values: Values = { name: 'A', contact: '', needed: false, kind: 'x' };
 const F = Form.of<Values>();
+/** 문자열로 저장된 칸 오류(schema 문구)를 그대로 보인다. */
+const firstText = (error: unknown) => (typeof error === 'string' ? error : undefined);
 /** 화면 낭독기가 읽는 영역(aria-live)의 글자. 선택 요약의 배치와 무관하게 읽히는 내용을 본다. */
 const announcedSelection = () => Array.from(document.querySelectorAll('[aria-live]')).map((node) => node.textContent ?? '').join(' ');
 
@@ -123,7 +126,75 @@ it(title('G064', 'F4(5단계 교정) 서버 필드 오류가 고칠 수 없는(d
   expect(screen.queryByText('연락처 거절')).toBeNull();
 });
 
-it(title('G065', 'F5 입력칸을 프로젝트 부품으로 바꿔도 값·검증·오류 focus가 그대로다'), async () => {
+it(title('G117', 'F4 서버 필드 오류는 연결이 없어도 같은 경로 칸에 붙고 문구는 앱 formatError가 검증 코드로 고른다. 경로만 바꾼 연결·문구를 준 연결·붙이지 않는 연결(null)·문구를 고르지 않은 formatError'), async () => {
+  let failure: unknown;
+  let formatError = (errors: readonly unknown[]) => {
+    const server = serverFieldError(errors[0]);
+    return server === undefined ? firstText(errors[0]) : `규칙:${server.code}`;
+  };
+  let fieldError: NonNullable<SaveFormOptions<Values, Values, unknown>['fieldError']> = (error) =>
+    error.field === 'phone' ? { field: 'contact' } : undefined;
+  function Screen() {
+    const editor = useSaveForm({
+      schema,
+      source: { id: 1, values: { ...values, needed: true, contact: 'x' } },
+      save: async () => {
+        throw failure;
+      },
+      fieldError,
+    });
+    return (
+      <F editor={editor} formatError={formatError} renderFailure={() => '저장 실패 한 줄'}>
+        <F.Failure />
+        <F.Text name="name" label="이름" />
+        <F.Text name="contact" label="연락처" />
+        <F.Submit />
+      </F>
+    );
+  }
+  const submit = async (next: unknown) => {
+    failure = next;
+    cleanup();
+    await mount(() => <Screen />);
+    await act(async () => fireEvent.click(screen.getByText('저장')));
+  };
+  const rejected = (...fieldErrors: { field: string; code: string }[]) =>
+    new RequestFailure({ kind: 'validation', status: 400, fieldErrors });
+
+  // 연결 없는 같은 경로(name)와 경로만 바꾼 연결(phone → contact): 둘 다 칸에 규칙 문구, 모두 붙어 폼 한 줄은 없다.
+  await submit(rejected({ field: 'name', code: 'NotBlank' }, { field: 'phone', code: 'Size' }));
+  await screen.findByText('규칙:NotBlank');
+  expect(screen.getByRole('textbox', { name: '이름' }).getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByRole('textbox', { name: '연락처' }).getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByText('규칙:Size')).not.toBeNull();
+  expect(screen.queryByText('저장 실패 한 줄')).toBeNull();
+
+  // 폼에 없는 경로(memo)는 칸에 붙지 못해 폼 한 줄로 남는다.
+  await submit(rejected({ field: 'name', code: 'NotBlank' }, { field: 'memo', code: 'Size' }));
+  await screen.findByText('규칙:NotBlank');
+  expect(screen.getByText('저장 실패 한 줄')).not.toBeNull();
+
+  // null은 같은 이름의 칸이 있어도 붙이지 않는다(요청의 name이 다른 값을 가리키는 폼).
+  fieldError = (error) => (error.field === 'name' ? null : undefined);
+  await submit(rejected({ field: 'name', code: 'NotBlank' }));
+  await screen.findByText('저장 실패 한 줄');
+  expect(screen.queryByText('규칙:NotBlank')).toBeNull();
+  expect(screen.getByRole('textbox', { name: '이름' }).getAttribute('aria-invalid')).not.toBe('true');
+
+  // 연결이 문구를 주면 그 문구다.
+  fieldError = (error) => (error.field === 'phone' ? { field: 'contact', message: '연락처 거절' } : undefined);
+  await submit(rejected({ field: 'phone', code: 'Size' }));
+  await screen.findByText('연락처 거절');
+  expect(screen.queryByText('저장 실패 한 줄')).toBeNull();
+
+  // 앱 formatError가 서버 오류의 문구를 고르지 않으면 검증 코드를 보인다(칸이 빈 채 폼 한 줄도 숨지 않게).
+  formatError = firstText;
+  await submit(rejected({ field: 'name', code: 'NotBlank' }));
+  await screen.findByText('NotBlank');
+  expect(screen.getByRole('textbox', { name: '이름' }).getAttribute('aria-invalid')).toBe('true');
+});
+
+it(title('G065','F5 입력칸을 프로젝트 부품으로 바꿔도 값·검증·오류 focus가 그대로다'), async () => {
   const save = vi.fn(async () => undefined);
   function Custom() {
     const editor = useSaveForm({ schema, source: { id: 1, values }, save });
