@@ -94,6 +94,9 @@ const expected = {
     "useListModel",
     "useListMultiChoiceBinding",
     "useListPeriodBinding",
+    "useListResult",
+    "useListSearch",
+    "useListSearchModel",
     "useListVirtualRows"
   ],
   "dialog": [
