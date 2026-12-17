@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "12.0.0-rc.23",
-  "sourceRef": "v12.0.0-rc.23",
-  "sourceCommit": "287bae336ac2c05671876411efc16fc07a1aa7ee",
+  "version": "12.0.0-rc.24",
+  "sourceRef": "v12.0.0-rc.24",
+  "sourceCommit": "3dce4306e1c1f7fbb522b0a597ffb0fa6689255d",
   "sourceWorkingTree": "clean",
   "shadcn": "4.19.1",
   "method": "shadcn@4.19.1 add; installation recorded after review",
@@ -15,7 +15,7 @@
     },
     {
       "name": "inputs",
-      "artifactHash": "35195a04c11efbd517f35bf1dfc981248fdf43ddbeb0b1468265ca618ec0f700",
+      "artifactHash": "39ebe25988ac35a2ef5b8a7808887ae74c6d84b13eb38b4e42eeba71bc36f474",
       "files": [
         {
           "source": "packages/ui-registry/checks/inputs.test.tsx",
@@ -35,8 +35,8 @@
           "source": "packages/ui-registry/src/checkbox-label.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/checkbox-label.tsx",
           "installed": "src/shared/ui/web-kit/checkbox-label.tsx",
-          "sourceHash": "f5d3042c277f84b5dcbfa3f758a4bb89cc3d1817220c51d5fc7a2a59a0ff5aff",
-          "installedHash": "6c61e78eaf1a5f37f8424521d9c03b7bee87d7fee4e7ad1f20e125804c489ec7"
+          "sourceHash": "0c05688225ebc50c14c3c0703e7db9fb322fb6069419670264199f512851274c",
+          "installedHash": "1b1aa88ba860fa1a764da387147e3509ddd46ff9c21f53d5d0835aa3075c5b3b"
         }
       ]
     },
@@ -144,14 +144,14 @@
     },
     {
       "name": "choice",
-      "artifactHash": "bbc6c6484b11061e07f8cf005deddb5f8639e283f9625e3f48454df112ca74af",
+      "artifactHash": "57baf8ba6158d49937ca33834c99373df69eae23fe271d29e2161c5fd174ca42",
       "files": [
         {
           "source": "packages/ui-registry/src/choice.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/choice.tsx",
           "installed": "src/shared/ui/web-kit/choice.tsx",
-          "sourceHash": "dffa754db794870e74dc60122c55eb52e6b8cecfdd9d4e5eba653c4f1e4726a4",
-          "installedHash": "a9ea20de6e4de6b57a364990de71d0e3ce7b0f52527b27b6830fff57b9643d43"
+          "sourceHash": "3b91bc14e2eb9f496866de4e881e65915026402ffe5f4a6b96ca1f910a756bab",
+          "installedHash": "c9203a699a1a5fe25ccf5943015c674ce20482b7ef7775d90b877093a917ec57"
         },
         {
           "source": "packages/ui-registry/checks/choice.test.tsx",
@@ -184,14 +184,14 @@
     },
     {
       "name": "ui",
-      "artifactHash": "e8aecc22f3a9d18f9ee2b525d2016814a5ac04a974f98d62ca46edd94aed36ae",
+      "artifactHash": "2251c81caf91b40c98218627c11bffaed9492fc5a92e4b2e4ca988fc766ebfa9",
       "files": [
         {
           "source": "packages/ui-registry/src/index.ts",
           "registryTarget": "~/src/shared/ui/web-kit/index.ts",
           "installed": "src/shared/ui/web-kit/index.ts",
-          "sourceHash": "4ef12a236e01994ddb63716f3e95b779c816cfb060abca6d5c460367cb38a73c",
-          "installedHash": "4ef12a236e01994ddb63716f3e95b779c816cfb060abca6d5c460367cb38a73c"
+          "sourceHash": "58a13b2fe8b4cf230b50cf498cecb360b93dad748b49b47211ebf46ab5388c79",
+          "installedHash": "58a13b2fe8b4cf230b50cf498cecb360b93dad748b49b47211ebf46ab5388c79"
         }
       ]
     },
@@ -301,7 +301,7 @@
     },
     {
       "name": "list",
-      "artifactHash": "36d3891295227d463e89413b08e4b63d219a2d5063de12b2089d16684ebe203b",
+      "artifactHash": "8b9fe8dc880a8291c7942054fbe508899eee69824f4b77541bd6b9816c976bdf",
       "files": [
         {
           "source": "packages/ui-registry/src/list.tsx",
@@ -321,8 +321,8 @@
           "source": "packages/ui-registry/src/list/list-context.tsx",
           "registryTarget": "~/src/shared/ui/web-kit/list/list-context.tsx",
           "installed": "src/shared/ui/web-kit/list/list-context.tsx",
-          "sourceHash": "dbe6b554a4f657ee111587f4b30b315aedba91fbe24db9660864ed465950d33b",
-          "installedHash": "dbe6b554a4f657ee111587f4b30b315aedba91fbe24db9660864ed465950d33b"
+          "sourceHash": "79bb079dcf4614076fdcb318c2bd006802b3a4d70232d994fcf9a8549744cfa1",
+          "installedHash": "79bb079dcf4614076fdcb318c2bd006802b3a4d70232d994fcf9a8549744cfa1"
         },
         {
           "source": "packages/ui-registry/src/list/list-filters.tsx",
