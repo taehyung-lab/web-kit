@@ -43,6 +43,8 @@ export interface ListSearchOptions<F extends AnyFields, D = FullSearch<F>> {
    * 선언의 모양(칸·기본값·칸 종류)이 바뀌면 확정하지 않은 초안·입력 중 글자는 새 선언의 확정 조건에서 다시 만든다. 초기화 번호(resetVersion)는 그대로다.
    */
   readonly definition: SearchDefinition<F>;
+  /** 같은 검색 틀에서 초안을 공유할 대상. 바뀌면 확정 조건으로 돌아가며 펼침과 결과 표시 이력은 유지한다. */
+  readonly draftScope?: string;
   /** 주소 검색값: route가 검증한 현재 URL 값(정규 URL 표현). 기본값을 채워 확정 조건(criteria)으로 읽는 일은 검색이 한다. */
   readonly urlSearch: UrlSearch;
   /** URL 이동. 값은 정규 URL(encode 적용 뒤)이다. 확정은 push, 복구는 replace로 부른다. */
@@ -276,7 +278,7 @@ export function useListSearch<F extends AnyFields, D = FullSearch<F>>(options: L
   // 초안은 같은 검색 선언에서 주소의 검색 조건과 기간 기준일이 같을 때만 이어 쓴다. 기준일이 바뀌면(새 방문·제출·초기화) 기본 기간의
   // 입력칸 날짜도 조회와 같은 오늘 기준으로 다시 계산한다. 직접 고른 기간은 주소에 날짜가 있어 그대로다.
   // 선언이 바뀌면(같은 검색 아래 다른 목록) 확정하지 않은 입력은 새 선언의 확정 조건에서 다시 만든다.
-  const declaration = declarationKey(definition);
+  const declaration = JSON.stringify([declarationKey(definition), options.draftScope]);
   const draftKeyOf = () => JSON.stringify([filterKey, asOf.current?.day]);
   const fresh = () => ({
     key: draftKeyOf(),

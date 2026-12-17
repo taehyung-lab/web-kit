@@ -215,3 +215,27 @@ it('검색 상태만 있는 목록 안에 결과 부품을 두면 행·선택 �
   const client = new QueryClient();
   expect(() => render(<QueryClientProvider client={client}><SearchOnly /></QueryClientProvider>)).toThrow('search-only');
 });
+
+it('같은 검색 선언과 확정 조건이어도 대상이 바뀔 때만 작성 중인 값과 글자를 버린다', () => {
+  const client = new QueryClient();
+  let search!: Search;
+  function Panel({ scope, page }: { scope: string; page: number }) {
+    search = useListSearch({ definition: normal, draftScope: scope, urlSearch: { statuses: 'PAID', page }, navigate: () => {} });
+    return null;
+  }
+  const panel = (scope: string, page: number) => (
+    <QueryClientProvider client={client}><Panel scope={scope} page={page} /></QueryClientProvider>
+  );
+  const view = render(panel('a', 1));
+  const input = () => search.keywordInput('q', ['no']);
+  act(() => search.patchDraft({ statuses: ['CANCELLED'] }));
+  act(() => input().setText('first'));
+  const version = search.resetVersion;
+  view.rerender(panel('a', 2));
+  expect(input().text).toBe('first');
+  expect(search.draft.statuses).toEqual(['CANCELLED']);
+  view.rerender(panel('b', 2));
+  expect(input().text).toBe('');
+  expect(search.draft.statuses).toEqual(['PAID']);
+  expect(search.resetVersion).toBe(version);
+});
