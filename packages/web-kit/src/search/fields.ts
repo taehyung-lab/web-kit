@@ -247,16 +247,17 @@ export function defineSearch<const F extends AnyFields>(spec: {
     gated,
     defaults,
     validateSearch,
-    beforeLoad: ({ location }) => {
-      const raw = (typeof location.search === 'object' && location.search !== null ? location.search : {}) as UrlSearch;
-      const next = validateSearch(raw);
-      if (sameSearchValue(raw, next)) return;
-      throw redirect({ to: location.pathname, search: next as never, replace: true });
-    },
+    beforeLoad: ({ location }) => correctAddress(location, validateSearch),
     read,
     resolve,
     canonical,
   };
+}
+
+function correctAddress(location: { readonly pathname: string; readonly search: unknown }, validate: SearchRoute['validateSearch']) {
+  const raw = (typeof location.search === 'object' && location.search !== null ? location.search : {}) as UrlSearch;
+  const next = validate(raw);
+  if (!sameSearchValue(raw, next)) throw redirect({ to: location.pathname, search: next as never, replace: true });
 }
 
 /**
@@ -267,7 +268,7 @@ export function defineSearch<const F extends AnyFields>(spec: {
 export interface SearchRoute {
   readonly validateSearch: (raw: Record<string, unknown>) => UrlSearch;
   readonly beforeLoad: (args: { readonly location: { readonly pathname: string; readonly search: unknown } }) => void;
-  readonly remountDeps: (args: { readonly params: unknown }) => unknown;
+  readonly remountDeps: (args: { readonly params: unknown; readonly search?: UrlSearch }) => unknown;
 }
 
 /** listSearch 선언을 주소에 연결한 검색. useList의 definition으로 쓰고 route는 route()를 펼친다. */
@@ -295,33 +296,54 @@ function fieldCheck(key: string, check: SearchCheck): FieldCheck {
   if (tree === undefined) throw new Error(`connectSearch: check "${key}" needs tree or allowed`);
   return { ...check, tree, allowed: (data) => treeLeaves(tree(data)) };
 }
+interface ConnectionOptions<F, S> {
+  readonly checks?: Checks<F>;
+  readonly initialSearch?: 'immediate' | 'manual';
+  /** 검색 칸과 겹치지 않는 주소 키만 읽어 정규형으로 돌려준다. */
+  readonly scope?: (raw: UrlSearch) => S;
+}
+
 /**
  * listSearch 선언을 주소(Router)에 연결한다. 엔진은 defineSearch와 같다. checks는 서버 선택지 확인으로,
  * 선택지 query가 실행 층(api)에 있으므로 순수 선언 밖에서 붙인다.
  */
-export function connectSearch<F extends AnyFields, M extends SearchMeta>(
+export function connectSearch<F extends AnyFields, M extends SearchMeta, S extends object = UrlSearch>(
   search: ListSearch<F, M>,
   ...args: [ServerChoiceKeys<NoInfer<M>>] extends [never]
-    ? [options?: { readonly checks?: Checks<F> }]
-    : [options: { readonly checks: Checks<F> & Record<ServerChoiceKeys<NoInfer<M>>, SearchCheck> }]
-): ConnectedSearch<F, M> {
-  const options = args[0] ?? {};
+    ? [options?: ConnectionOptions<F, S>]
+    : [options: ConnectionOptions<F, S> & { readonly checks: Record<ServerChoiceKeys<NoInfer<M>>, SearchCheck> }]
+): ConnectedSearch<F, M> & { readonly split: (raw: UrlSearch) => { scope: S | undefined; listSearch: UrlSearch } } {
+  const options: ConnectionOptions<F, S> = args[0] ?? {};
   const fields = { ...search.fields } as Record<string, SearchField<any>>;
   for (const [key, check] of Object.entries(options.checks ?? {})) {
     if (!(key in fields)) throw new Error(`connectSearch: unknown check field "${key}"`);
     if (check !== undefined) fields[key] = { ...fields[key]!, check: fieldCheck(key, check as SearchCheck) };
   }
-  const definition = defineSearch({ ...search, fields: fields as F });
+  const definition = defineSearch({
+    ...search, fields: fields as F,
+    ...(options.initialSearch && { gated: options.initialSearch === 'manual' }),
+  });
+  const readScope = (raw: UrlSearch) => {
+    const scope = options.scope?.(raw);
+    for (const key of Object.keys(scope ?? {})) {
+      if (key === 'searched' || Object.hasOwn(fields, key)) throw new Error(`connectSearch: scope overlaps search field "${key}"`);
+    }
+    return scope;
+  };
+  // 선언된 칸만 읽으므로 범위만 든 주소는 검색 전 상태다.
+  const split = (raw: UrlSearch) => ({ scope: readScope(raw), listSearch: definition.validateSearch(raw) });
+  const validateAddress = (raw: UrlSearch) => ({ ...readScope(raw), ...definition.validateSearch(raw) });
   return {
     ...definition,
     meta: search.meta,
+    split,
     route: ({ guard } = {}) => ({
-      validateSearch: definition.validateSearch,
-      beforeLoad: (args) => {
+      validateSearch: validateAddress,
+      beforeLoad: ({ location }) => {
         guard?.();
-        definition.beforeLoad(args);
+        correctAddress(location, validateAddress);
       },
-      remountDeps: ({ params }) => params,
+      remountDeps: ({ params, search }) => options.scope ? { params, scope: readScope(search ?? {}) } : params,
     }),
   };
 }

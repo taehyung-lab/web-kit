@@ -157,6 +157,9 @@ registry `choice`는 `/choice`의 `useChoiceBinding`을 쓴다. 이를 쓰는 `C
 
 `Choice`의 단일 선택 해제는 `clearLabel`을 지정했을 때만 제공한다. `placeholder`만으로 해제를 허용하지 않는다. 서버 검색 함수가 다시 만들어져도 진행 중 검색은 유지한다. 검색 범위가 상위 값에 따라 달라지면 `searchKey`에 해당 원시 값 배열을 전달해 이전 검색을 취소하고 다시 조회한다.
 
-즉시 조회와 검색 후 조회는 검색 선언의 gated 값 하나로 갈린다. 두 방식 모두 같은 useList와 registry list를 쓴다. 화면 검사는 검색 조건 없는 주소로 진입한 뒤 요청 수(즉시 조회 1건, 검색 후 조회 0건 → [검색] 뒤 1건)를 센다. 이미 검색한 주소(`searched=true`가 있는 URL)로 들어오면 검색 후 조회도 진입 때 바로 조회한다.
+목록 주소 연결은 `connectSearch`의 `initialSearch`로 즉시 조회(기본 `immediate`)와 검색 후 조회(`manual`)를 고른다. 직접 `defineSearch`를 쓰면 `gated: true`가 검색 후 조회다. 두 방식 모두 같은 useList와 registry list를 쓴다. 화면 검사는 검색 조건 없는 주소로 진입한 뒤 요청 수(즉시 조회 1건, 검색 후 조회 0건 → [검색] 뒤 1건)를 센다. 이미 검색한 주소(`searched=true`가 있는 URL)로 들어오면 검색 후 조회도 진입 때 바로 조회한다.
 
 선택 설치의 검사 연결은 `/testing/unit/list`를 쓴다. `blocking-progress`도 설치한 경우 registry 연결이 `/testing/unit/combinations`로 실제 덮개 복사본과의 기존 조회 조합 검사를 추가한다. 패키지와 함께 검사 연결 파일·설치 기록을 새 원본에 맞춰 갱신한다.
+
+
+조회 범위가 주소에 있으면 `connectSearch(declaration, { scope: raw => …, initialSearch: 'manual' })`에 범위 키만 담은 정규 주소 객체를 만드는 함수를 넘긴다. 범위는 검색 칸과 searched를 쓰지 않고 같은 주소를 다시 읽어도 같아야 한다. 범위만으로는 검색을 시작하지 않는다. route는 `...connected.route({ guard })`를 쓰고 `connected.split(Route.useSearch())`의 listSearch를 목록에 준다. 검색·초기화 이동에는 scope를 함께 싣는다. 경로 값 또는 범위가 바뀌면 화면을 새로 열고 같은 범위의 검색 변경은 화면을 유지한다.

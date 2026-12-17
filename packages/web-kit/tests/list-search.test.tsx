@@ -464,7 +464,11 @@ describe('useList 제출', () => {
 });
 
 describe('listSearch route와 화면 부품', () => {
-  it('목록 route는 자기 검색이 바뀌어도 같은 화면 부품을 이어 쓰고, 경로 값이 바뀌면 새로 그린다', async () => {
+  it.each([false, true])('조회 범위 사용 %s — 목록 route는 자기 검색이 바뀌어도 같은 화면 부품을 이어 쓰고, 경로 값이 바뀌면 새로 그린다', async (scoped) => {
+    const connection = scoped ? connectSearch(declaration, {
+      scope: (raw) => typeof raw.team === 'number' ? { team: raw.team } : {},
+    }) : search;
+    const scope = scoped ? { team: 3 } : {};
     // 앱은 "주소가 바뀌면 새로 그린다"를 router 기본값으로 둘 수 있다. 목록은 검색이 자기 상태라 이 기본값에서 빠진다.
     const mounts = { list: 0, other: 0 };
     function ListScreen() {
@@ -476,7 +480,7 @@ describe('listSearch route와 화면 부품', () => {
       return <p>other</p>;
     }
     const root = createRootRoute();
-    const list = createRoute({ getParentRoute: () => root, path: '/lists/$group', ...search.route(), component: ListScreen });
+    const list = createRoute({ getParentRoute: () => root, path: '/lists/$group', ...connection.route(), component: ListScreen });
     const other = createRoute({
       getParentRoute: () => root,
       path: '/other',
@@ -485,17 +489,21 @@ describe('listSearch route와 화면 부품', () => {
     });
     const router = createRouter({
       routeTree: root.addChildren([list, other]),
-      history: createMemoryHistory({ initialEntries: ['/lists/a'] }),
+      history: createMemoryHistory({ initialEntries: [scoped ? '/lists/a?team=3' : '/lists/a'] }),
       defaultRemountDeps: ({ params, search: shown }) => ({ params, search: shown }),
     });
     render(<RouterProvider router={router} />);
     await screen.findByText('list');
-    await act(() => router.navigate({ to: '/lists/$group', params: { group: 'a' }, search: { statuses: 'inactive' } }));
-    await act(() => router.navigate({ to: '/lists/$group', params: { group: 'a' }, search: { statuses: 'active' } }));
-    expect(router.state.location.search).toEqual({ statuses: 'active' });
+    await act(() => router.navigate({ to: '/lists/$group', params: { group: 'a' }, search: { ...scope, statuses: 'inactive' } }));
+    await act(() => router.navigate({ to: '/lists/$group', params: { group: 'a' }, search: { ...scope, statuses: 'active' } }));
+    expect(router.state.location.search).toEqual({ ...scope, statuses: 'active' });
     expect(mounts.list).toBe(1);
-    await act(() => router.navigate({ to: '/lists/$group', params: { group: 'b' } }));
+    await act(() => router.navigate({ to: '/lists/$group', params: { group: 'b' }, search: { ...scope, statuses: 'active' } }));
     expect(mounts.list).toBe(2);
+    if (scoped) {
+      await act(() => router.navigate({ to: '/lists/$group', params: { group: 'b' }, search: { team: 4, statuses: 'active' } }));
+      expect(mounts.list).toBe(3);
+    }
     // 대조: 검색을 자기 상태로 쓰지 않는 화면은 앱 기본값대로 검색이 바뀌면 새로 그린다.
     await act(() => router.navigate({ to: '/other', search: { from: 'x' } }));
     await screen.findByText('other');
@@ -518,4 +526,26 @@ it('keeps presentation order and splits basic and detail fields by name', () => 
   expect(layout.basic.map(field => field.name)).toEqual(['label']);
   expect(layout.detail.map(field => field.name)).toEqual(['groups', 'dates']);
   expect(layout.detail[0]).toMatchObject({ title: 'Groups', valueLabels: { one: 'One' } });
+});
+
+it('범위만으로 검색을 시작하지 않고, 범위가 달라질 때만 같은 경로의 목록을 새로 연다', () => {
+  const scoped = connectSearch(declaration, {
+    initialSearch: 'manual',
+    scope: (raw) => typeof raw.group === 'number' ? { group: raw.group } : {},
+  });
+  const route = scoped.route();
+  expect(route.validateSearch({group: 3, pageSize: 13})).toEqual({group: 3});
+  expect(scoped.split({group: 3, page: 2})).toEqual({scope:{group:3}, listSearch:{page:2,searched:true}});
+  const key = (group: number, page: number) => route.remountDeps({params:{},search:{group,page}});
+  expect(key(3,1)).toEqual(key(3,2));
+  expect(key(3,1)).not.toEqual(key(4,1));
+  expect(() => route.beforeLoad({location:{pathname:'/list',search:{group:3}}})).not.toThrow();
+  expect(() => route.beforeLoad({location:{pathname:'/list',search:{group:3,unknown:1}}})).toThrow();
+});
+
+it('조회 범위와 검색 칸이 같은 주소를 쓰면 거부한다', () => {
+  for (const key of ['page', 'searched']) {
+    const scoped = connectSearch(declaration, { scope: () => ({ [key]: 3 }) });
+    expect(() => scoped.route().validateSearch({})).toThrow('scope overlaps');
+  }
 });
