@@ -44,6 +44,21 @@ test('활성 버튼·체크박스·선택 항목에는 손 모양 커서가 보�
   await expect(page.getByRole('textbox').first()).not.toHaveCSS('cursor', 'pointer');
 });
 
+test('체크박스를 감싼 글자는 쓸 수 있을 때만 손 모양 커서가 보인다', async ({ page }) => {
+  await signIn(page);
+  const box = page.getByRole('checkbox', { name: '판매 중', exact: true });
+  const text = page.locator('label').filter({ has: box });
+  await expect(text).toHaveCSS('cursor', 'pointer');
+  // 잠기면 base-ui가 보이는 체크박스와 함께 제출용 숨은 input도 disabled로 둔다. 같은 표시를 주면 글자도 기본 커서다.
+  await text.evaluate((label) => {
+    for (const control of label.querySelectorAll<HTMLElement>('[role="checkbox"], input')) {
+      control.setAttribute('disabled', '');
+      control.setAttribute('data-disabled', '');
+    }
+  });
+  await expect(text).not.toHaveCSS('cursor', 'pointer');
+});
+
 test('signing out in one tab ends the session in the other tab', async ({ context }) => {
   const first = await context.newPage();
   await signIn(first);

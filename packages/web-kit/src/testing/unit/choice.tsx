@@ -51,6 +51,21 @@ it(title('G026', '가지의 일부/전체/없음을 구분하고 leaf ID만 저�
   fireEvent.click(screen.getByRole('checkbox', { name: '전체' }));
   expect(screen.getByTestId('value').textContent).toBe('[]');
 });
+it(title('choice-label-click', '여러 고르기는 항목·가지 글자를 눌러도 체크가 바뀌고, 검색 상자의 그룹 제목도 글자를 눌러 그룹을 켜며 이름을 한 번만 읽는다'), async () => {
+  const view = render(<Harness multiple />);
+  fireEvent.click(screen.getByText('Gamma'));
+  expect(screen.getByTestId('value').textContent).toBe('["c"]');
+  fireEvent.click(screen.getByText('그룹'));
+  expect(screen.getByTestId('value').textContent).toBe('["a","b","c"]');
+  view.unmount();
+  render(<Harness appearance="search" multiple />);
+  fireEvent.click(screen.getByRole('button', { name: '선택' }));
+  const group = await screen.findByRole('checkbox', { name: '그룹' });
+  const text = within(group.closest('label') as HTMLElement).getByText('그룹');
+  expect(text.closest('[aria-hidden="true"]')).not.toBeNull();
+  fireEvent.click(text);
+  expect(screen.getByTestId('value').textContent).toBe('["a","b"]');
+});
 it(title('G033', '검색 상자도 그룹 제목과 그룹 체크를 보이고 그룹 체크가 그 그룹의 leaf만 켜고 끈다'), async () => {
   render(<Harness appearance="search" multiple />);
   fireEvent.click(screen.getByRole('button', { name: '선택' }));

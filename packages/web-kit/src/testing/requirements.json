@@ -2,7 +2,8 @@
   "inputs": {
     "ids": [
       "inputs-unit",
-      "inputs-checkbox-label"
+      "inputs-checkbox-label",
+      "inputs-checkbox-label-name"
     ],
     "connections": [
       "inputs.test.tsx"
@@ -78,12 +79,13 @@
       "G033",
       "G034",
       "choice-escape-keeps",
-      "choice-summary-label"
+      "choice-summary-label",
+      "choice-label-click"
     ],
     "connections": [
       "choice.test.tsx"
     ],
-    "dependencies": []
+    "dependencies": ["inputs"]
   },
   "retry": {
     "ids": [
@@ -239,6 +241,7 @@
       "list-choice-prune",
       "list-choice-all",
       "list-multiselect-required",
+      "list-check-label",
       "list-choice-status",
       "list-choice-search",
       "keyword-separators",

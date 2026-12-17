@@ -2,4 +2,5 @@
 export { AlertDialog, ConfirmDialog, Dialog, DialogDefaults, defaultDialogLabels, type DialogLabels, type DialogProps } from './dialog';
 export { ButtonProgress, Pending } from './pending';
 export { FullPageProgress, type FullPageProgressMessages } from './full-page-progress';
-export { Choice, MixedCheckbox, type ChoiceProps, type ChoiceNode, type ChoiceValue } from './choice';
+export { MixedCheckbox } from './inputs';
+export { Choice, type ChoiceProps, type ChoiceNode, type ChoiceValue } from './choice';
