@@ -519,3 +519,25 @@ it('keeps presentation order and splits basic and detail fields by name', () => 
   expect(layout.detail.map(field => field.name)).toEqual(['groups', 'dates']);
   expect(layout.detail[0]).toMatchObject({ title: 'Groups', valueLabels: { one: 'One' } });
 });
+
+it('범위만으로 검색을 시작하지 않고, 범위가 달라질 때만 같은 경로의 목록을 새로 연다', () => {
+  const scoped = connectSearch(declaration, {
+    initialSearch: 'manual',
+    scope: (raw) => typeof raw.group === 'number' ? { group: raw.group } : {},
+  });
+  const route = scoped.route();
+  expect(route.validateSearch({group: 3, pageSize: 13})).toEqual({group: 3});
+  expect(scoped.split({group: 3, page: 2})).toEqual({scope:{group:3}, listSearch:{page:2,searched:true}});
+  const key = (group: number, page: number) => route.remountDeps({params:{},search:{group,page}});
+  expect(key(3,1)).toEqual(key(3,2));
+  expect(key(3,1)).not.toEqual(key(4,1));
+  expect(() => route.beforeLoad({location:{pathname:'/list',search:{group:3}}})).not.toThrow();
+  expect(() => route.beforeLoad({location:{pathname:'/list',search:{group:3,unknown:1}}})).toThrow();
+});
+
+it('조회 범위와 검색 칸이 같은 주소를 쓰면 거부한다', () => {
+  for (const key of ['page', 'searched']) {
+    const scoped = connectSearch(declaration, { scope: () => ({ [key]: 3 }) });
+    expect(() => scoped.route().validateSearch({})).toThrow('scope overlaps');
+  }
+});
