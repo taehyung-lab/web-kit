@@ -1,7 +1,6 @@
 // 파일 책임: 공유하는 선택 값과 트리를 여러 입력 모양 및 서버 검색에 연결한다.
 // 입력 모양(체크박스·라디오·팝오버·메뉴·콤보박스)은 프로젝트의 shadcn 기본 부품이 정하고, 여기서는 값·트리·검색 연결과 배치만 맡는다.
-import type { ComponentProps, ReactNode } from 'react';
-import { cn } from 'cn';
+import type { ReactNode } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
 import {
   useChoiceBinding,
@@ -11,7 +10,7 @@ import {
 } from '@boosterlab/web-kit/choice';
 import { treeLeaves, treeLeafNodes } from '@boosterlab/web-kit';
 import { Button } from '@/shared/ui/button';
-import { Checkbox } from '@/shared/ui/checkbox';
+import { CheckboxLabel } from './checkbox-label';
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import {
@@ -47,22 +46,6 @@ export interface ChoiceProps extends ChoiceBindingOptions {
    * (검색 모양은 `messages.empty`가 앞서고 둘 다 없으면 키트 기본 문구). Form.Choice는 앱 기본 문구(messages.noOptions)를 넘긴다.
    */
   readonly emptyMessage?: string;
-}
-
-/**
- * 일부 선택(indeterminate)을 체크와 다르게 보이는 체크박스. shadcn Checkbox는 일부 선택에도 체크 표시를 그리므로
- * 그 상태에서만 표시를 가로줄로 바꾼다(색은 테마 토큰). 목록 선택 열도 같은 부품을 쓴다.
- */
-export function MixedCheckbox({ className, ...props }: ComponentProps<typeof Checkbox>) {
-  return (
-    <Checkbox
-      {...props}
-      className={cn(
-        'data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:rounded-full data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden',
-        className
-      )}
-    />
-  );
 }
 
 type Leaf = { readonly value: string; readonly label: string };
@@ -141,15 +124,13 @@ export function Choice(props: ChoiceProps) {
     return (
       <li key={node.value ?? key} className="grid gap-2">
         {multiple ? (
-          <label className="flex items-center gap-2 text-sm">
-            <MixedCheckbox
-              disabled={disabled}
-              checked={selection.checked(targets)}
-              indeterminate={selection.mixed(targets)}
-              onCheckedChange={() => toggle(targets)}
-            />
-            {node.label}
-          </label>
+          <CheckboxLabel
+            label={node.label}
+            disabled={disabled}
+            checked={selection.checked(targets)}
+            indeterminate={selection.mixed(targets)}
+            onCheckedChange={() => toggle(targets)}
+          />
         ) : node.children !== undefined ? (
           <span className="text-sm font-medium">{node.label}</span>
         ) : (
@@ -307,16 +288,19 @@ export function Choice(props: ChoiceProps) {
                           className="flex items-center gap-2"
                           style={{ paddingInlineStart: `${head.depth}rem` }}
                         >
-                          {multiple && (
-                            <MixedCheckbox
+                          {multiple ? (
+                            <CheckboxLabel
                               aria-label={head.label}
+                              label={head.label}
+                              labelClassName="text-xs"
                               disabled={disabled}
                               checked={state.checked}
                               indeterminate={state.mixed}
                               onCheckedChange={() => toggleGroup(head.targets)}
                             />
+                          ) : (
+                            head.label
                           )}
-                          {head.label}
                         </ComboboxLabel>
                       );
                     })}

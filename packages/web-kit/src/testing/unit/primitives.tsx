@@ -75,6 +75,18 @@ export function checkInputsConformance({ Button, Input, Checkbox, CheckboxLabel 
     screen.getByText('멜론').click();
     expect(change).toHaveBeenCalledTimes(1);
   });
+  it(conformanceTitle('inputs-checkbox-label-name', target, '체크박스+글자: 이름을 따로 주면 그 이름으로 한 번만 읽고 글자를 눌러도 바뀐다. 일부 선택은 mixed로 읽는다'), () => {
+    const change = vi.fn();
+    const view = render(<CheckboxLabel aria-label="과일 > 멜론" label="멜론" checked={false} onCheckedChange={change} />);
+    screen.getByRole('checkbox', { name: '과일 > 멜론' });
+    // 보이는 글자는 낭독에서 숨겨 이름을 두 번 읽지 않는다.
+    expect(screen.getByText('멜론').closest('[aria-hidden="true"]')).not.toBeNull();
+    screen.getByText('멜론').click();
+    expect(change).toHaveBeenCalledTimes(1);
+    view.rerender(<CheckboxLabel label="과일" indeterminate />);
+    expect(screen.getByRole('checkbox', { name: '과일' }).getAttribute('aria-checked')).toBe('mixed');
+    expect(screen.getByText('과일').closest('[aria-hidden="true"]')).toBeNull();
+  });
 }
 /** 진행 문구가 상태 영역에 전달되는지 검사한다. */
 export function checkPendingConformance({ Pending }: { Pending: typeof PendingContract.Pending }, target: ConformanceTarget) {

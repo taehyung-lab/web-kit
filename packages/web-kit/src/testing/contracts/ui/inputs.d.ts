@@ -11,9 +11,21 @@ export declare const Checkbox: ComponentType<{ readonly 'aria-label'?: string; r
 export declare const CheckboxLabel: ComponentType<{
   readonly label: ReactNode;
   readonly id?: string;
+  /** 글자와 다른 이름. 주면 옆 글자는 낭독에서 숨긴다. */
+  readonly 'aria-label'?: string;
   readonly checked?: boolean;
+  readonly indeterminate?: boolean;
   readonly disabled?: boolean;
   readonly 'aria-invalid'?: boolean;
   readonly 'aria-describedby'?: string;
   readonly onCheckedChange?: (checked: boolean) => void;
 }>;
+/** 일부 선택을 체크와 다르게 보이는 체크박스(프로젝트 shadcn Checkbox를 감싼다, registry inputs). */
+export declare function MixedCheckbox(props: {
+    readonly checked?: boolean;
+    readonly indeterminate?: boolean;
+    readonly disabled?: boolean;
+    readonly 'aria-label'?: string;
+    readonly onCheckedChange?: (checked: boolean) => void;
+    readonly className?: string;
+}): import("react").JSX.Element;

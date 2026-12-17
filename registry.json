@@ -164,7 +164,7 @@
       ],
       "registryDependencies": [
         "button",
-        "checkbox",
+        "@web-kit/inputs",
         "radio-group",
         "popover",
         "dropdown-menu",

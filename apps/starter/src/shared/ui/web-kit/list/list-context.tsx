@@ -7,7 +7,7 @@ import {
   type ListSearchModel,
 } from '@boosterlab/web-kit/list';
 import { createContext, useContext, type ReactNode } from 'react';
-import { MixedCheckbox } from '../choice';
+import { CheckboxLabel, MixedCheckbox } from '../checkbox-label';
 import { SelectBox } from '../select-box';
 
 const defaultMessages = {
@@ -236,21 +236,25 @@ function Check({
   readonly onChange: (checked: boolean) => void;
   readonly children?: ReactNode;
 }) {
-  const box = (
-    <MixedCheckbox
+  if (children === undefined)
+    return (
+      <MixedCheckbox
+        aria-label={label}
+        checked={checked}
+        indeterminate={mixed}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next)}
+      />
+    );
+  return (
+    <CheckboxLabel
       aria-label={label}
+      label={children}
       checked={checked}
       indeterminate={mixed}
       disabled={disabled}
       onCheckedChange={(next) => onChange(next)}
     />
-  );
-  if (children === undefined) return box;
-  return (
-    <label className="flex items-center gap-2 text-sm">
-      {box}
-      {children}
-    </label>
   );
 }
 

@@ -834,6 +834,16 @@ it.each(['vertical', 'dropdown'] as const)(title('list-choice-all', 'List.Choice
   for (const name of ['전체', '그룹', 'Alpha', 'Beta', 'Gamma']) expect(state(name)).toBe('true');
 });
 
+it(title('list-check-label', '평면 다중 선택의 체크는 옆 글자를 눌러도 바뀐다'), async () => {
+  mount(() => <List.Filter>
+    <List.MultiSelect name="tags" label="태그" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} />
+  </List.Filter>, { initial: { tags: [] } });
+  // 비어 있으면 제한 없음이라 모두 체크로 보인다. B 글자를 누르면 B만 꺼진다.
+  expect(screen.getByRole('checkbox', { name: 'B' }).getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(screen.getByText('B'));
+  await waitFor(() => expect(model.draft.tags).toEqual(['a']));
+  expect(screen.getByRole('checkbox', { name: 'B' }).getAttribute('aria-checked')).toBe('false');
+});
 it(title('list-multiselect-required', '필수인 평면 다중 선택은 비면 미선택으로 보이고 모두 고르면 값을 접지 않는다(필수 List.Choice와 같다)'), async () => {
   const def = defineSearch({ fields: { ...definition.fields, tags: { ...definition.fields.tags, required: { message: '분류를 고르세요.' } } } });
   mount(() => <List.Filter>
