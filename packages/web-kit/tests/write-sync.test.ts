@@ -310,6 +310,130 @@ describe('같은 탭에서 쓰기 뒤 다시 받기', () => {
   });
 });
 
+describe('대상이 이미 없다는 거절 뒤 다시 받기(refreshWhenRejected)', () => {
+  const gone = () => new RequestFailure({ kind: 'not-found' });
+
+  it('앱이 다시 받으라고 판정한 거절은 실패를 그대로 돌려주고, 보고 있는 그 업무 조회를 헤더와 함께 한 번 다시 받으며 화면에 없는 캐시는 버린다', async () => {
+    const { queryClient, writes } = tab();
+    const read = reader(writes);
+    const list = watch(queryClient, { ...read.options(['orgs', 'list']), staleTime: Infinity });
+    await settle();
+    await queryClient.fetchQuery({ ...read.options(['orgs', 'detail', 1]), staleTime: Infinity });
+    await queryClient.fetchQuery({ ...read.options(['managers']), staleTime: Infinity });
+    read.sent.length = 0;
+    const failure = gone();
+    const judged: unknown[] = [];
+    await expect(
+      writes.write([['orgs']], async () => Promise.reject(failure), {
+        refreshWhenRejected: (error) => {
+          judged.push(error);
+          return true;
+        },
+      })
+    ).rejects.toBe(failure);
+    await settle();
+    expect(judged).toEqual([failure]);
+    expect(read.sent).toEqual([HEADERS]);
+    expect(queryClient.getQueryData(['orgs', 'detail', 1])).toBeUndefined();
+    expect(queryClient.getQueryData(['managers'])).toBe('data');
+    list.stop();
+  });
+
+  it('앱이 다시 받지 않는다고 판정했거나 판정을 주지 않은 거절은 다시 받지도 표시하지도 않는다', async () => {
+    const { queryClient, writes } = tab();
+    const read = reader(writes);
+    const list = watch(queryClient, { ...read.options(['orgs', 'list']), staleTime: Infinity });
+    await settle();
+    read.sent.length = 0;
+    await expect(writes.write([['orgs']], async () => Promise.reject(gone()), { refreshWhenRejected: () => false })).rejects.toThrow();
+    await expect(writes.write([['orgs']], async () => Promise.reject(gone()))).rejects.toThrow();
+    await settle();
+    expect(read.sent).toEqual([]);
+    await queryClient.fetchQuery({ ...read.options(['orgs', 'detail', 2]), staleTime: 0 });
+    expect(read.sent).toEqual([undefined]);
+    list.stop();
+  });
+
+  it('다시 받기를 기다리지 않고 실패를 먼저 돌려준다', async () => {
+    const { queryClient, writes } = tab();
+    let release: () => void = () => undefined;
+    let calls = 0;
+    const view = watch(queryClient, {
+      queryKey: ['orgs', 'list'],
+      staleTime: Infinity,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        writes.read({ queryKey: ['orgs', 'list'], signal }, async () => {
+          calls += 1;
+          if (calls > 1) await new Promise<void>((resolve) => (release = resolve));
+          return 'data';
+        }),
+    });
+    await settle();
+    const settled = writes.write([['orgs']], async () => Promise.reject(gone()), { refreshWhenRejected: () => true }).then(
+      () => 'resolved',
+      () => 'rejected'
+    );
+    expect(await settled).toBe('rejected');
+    await vi.waitFor(() => expect(calls).toBe(2));
+    release();
+    view.stop();
+  });
+
+  it('다른 탭에는 알리지 않는다', async () => {
+    const a = tab();
+    const b = tab(a.store);
+    const read = reader(b.writes);
+    const declared = watch(b.queryClient, { ...read.options(['orgs', 'options'], { otherTabWrites: true }), staleTime: Infinity });
+    await settle();
+    read.sent.length = 0;
+    await expect(a.writes.write([['orgs']], async () => Promise.reject(gone()), { refreshWhenRejected: () => true })).rejects.toThrow();
+    await settle();
+    await settle();
+    expect(read.sent).toEqual([]);
+    declared.stop();
+  });
+
+  it('쓰기를 시작한 로그인이 바뀌었으면 다시 받지 않고, 보내던 화면이 보던 수정 원본은 다시 받지 않는다', async () => {
+    const { queryClient, writes, session } = tab();
+    const read = reader(writes);
+    const form = watch(queryClient, { ...read.options(['orgs', 'edit', 1], { editSource: true }), staleTime: Infinity });
+    const list = watch(queryClient, { ...read.options(['orgs', 'list']), staleTime: Infinity });
+    await settle();
+    read.sent.length = 0;
+    await expect(writes.write([['orgs']], async () => Promise.reject(gone()), { refreshWhenRejected: () => true })).rejects.toThrow();
+    await settle();
+    // 목록만 다시 받는다. 수정 원본(입력 중인 폼)은 그대로다.
+    expect(read.sent).toEqual([HEADERS]);
+    read.sent.length = 0;
+    await expect(
+      writes.write([['orgs']], async () => {
+        session.start({ accessToken: 'other' });
+        return Promise.reject(gone());
+      }, { refreshWhenRejected: () => true })
+    ).rejects.toThrow();
+    await settle();
+    expect(read.sent).toEqual([]);
+    // 새 로그인의 첫 조회도 이전 로그인의 거절 때문에 헤더를 싣지 않는다.
+    await queryClient.fetchQuery(read.options(['orgs', 'list', 2]));
+    expect(read.sent).toEqual([undefined]);
+    form.stop();
+    list.stop();
+  });
+
+  it('반영 여부를 모르는 실패는 판정을 묻지 않고 기존처럼 모든 업무를 표시한다', async () => {
+    const { writes } = tab();
+    const signal = new AbortController().signal;
+    const sent: (Record<string, string> | undefined)[] = [];
+    const judge = vi.fn(() => true);
+    await expect(
+      writes.write([['orgs']], async () => Promise.reject(new RequestFailure({ kind: 'network', resultUnknown: true })), { refreshWhenRejected: judge })
+    ).rejects.toThrow();
+    await writes.read({ queryKey: ['managers'], signal }, async (headers) => sent.push(headers));
+    expect(judge).not.toHaveBeenCalled();
+    expect(sent).toEqual([HEADERS]);
+  });
+});
+
 describe('같은 로그인의 다른 탭', () => {
   it('다른 탭 저장은 otherTabWrites로 선언한 보고 있는 조회만 다시 받고, 그 조회는 쓰기 뒤 헤더를 싣는다', async () => {
     const a = tab();
