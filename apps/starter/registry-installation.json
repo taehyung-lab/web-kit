@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "12.0.0-rc.24",
-  "sourceRef": "v12.0.0-rc.24",
-  "sourceCommit": "3dce4306e1c1f7fbb522b0a597ffb0fa6689255d",
+  "version": "12.0.0-rc.25",
+  "sourceRef": "v12.0.0-rc.25",
+  "sourceCommit": "88775bb63459de0bff5a37b27781e2a9d8ac3e99",
   "sourceWorkingTree": "clean",
   "shadcn": "4.19.1",
   "method": "shadcn@4.19.1 add; installation recorded after review",

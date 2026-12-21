@@ -22,13 +22,24 @@ export interface WriteSyncMeta {
   readonly editSource?: true;
 }
 
+export interface WriteSyncOptions {
+  /**
+   * 확정 거절(반영 여부를 아는 실패) 뒤에도 keys를 다시 받아야 하는가. 실패의 뜻은 앱이 판정한다(키트는 세부 코드의 뜻을 모른다).
+   * 예: 다른 탭에서 이미 지운 항목을 삭제해 "대상 없음"을 받으면 화면의 목록이 낡았으므로 다시 받는다.
+   */
+  readonly refreshWhenRejected?: (failure: unknown) => boolean;
+}
+
+
 export interface WriteSync {
   /**
    * 업무 쓰기. keys는 성공하면 다시 받을 업무 조회 키다([]는 다시 받을 조회가 없다).
    * 성공하면(쓰기를 시작한 로그인 그대로일 때) 표시 → 다른 탭 알림 → 화면에 없는 그 업무 캐시 버리기 → 진행 중인 옛 조회 끊기 → 다시 받기.
    * 반영 여부를 모르는 실패는 keys와 관계없이 모든 조회를 표시한다.
+   * 확정 거절은 기본으로 아무것도 하지 않는다. options.refreshWhenRejected가 참이면(예: 바꾸려던 대상이 이미 없다는 거절)
+   * 실패는 그대로 돌려주고, 이 탭에서만 keys를 표시하고 다시 받는다. 다시 받기를 기다리지 않고 다른 탭에는 알리지 않는다(이 탭이 본 거절일 뿐 새로 바꾼 것이 없다).
    */
-  readonly write: <R>(keys: readonly QueryKey[], run: () => Promise<R>) => Promise<R>;
+  readonly write: <R>(keys: readonly QueryKey[], run: () => Promise<R>, options?: WriteSyncOptions) => Promise<R>;
   /** 조회 실행. 쓰기 뒤 이 조회가 처음 성공할 때까지 request에 readAfterWrite.headers를 넘긴다. */
   readonly read: <T>(
     context: { readonly queryKey: QueryKey; readonly signal: AbortSignal },
@@ -172,14 +183,19 @@ export function createWriteSync<C extends Credentials>({
   }
 
   return {
-    async write(keys, run) {
+    async write(keys, run, options) {
       const startedIn = session.generation();
       const staying = stayingAfterWrite();
       let result;
       try {
         result = await run();
       } catch (error) {
-        if (startedIn === session.generation() && isRequestFailure(error) && error.resultUnknown) markUnknown(error);
+        const sameLogin = startedIn === session.generation();
+        if (sameLogin && isRequestFailure(error) && error.resultUnknown) markUnknown(error);
+        else if (sameLogin && keys.length > 0 && options?.refreshWhenRejected?.(error) === true) {
+          for (const key of keys) mark(key);
+          void refresh(keys, staying);
+        }
         throw error;
       }
       if (keys.length > 0 && startedIn === session.generation()) {
