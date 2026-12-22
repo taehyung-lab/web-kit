@@ -72,6 +72,7 @@ const expected = {
     "writeFormValues"
   ],
   "list": [
+    "ListDisplayScope",
     "ListProvider",
     "activateTableRow",
     "captureListReturn",
