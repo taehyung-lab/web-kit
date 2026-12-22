@@ -8,7 +8,7 @@ import { afterEach, expect, it } from 'vitest';
 import { FullPageProgressProvider, useFullPageProgressBinding } from '../src/full-page-progress';
 import { connectSearch } from '../src/search/fields';
 import { choices, definePolicy, listSearch, paging, sort, keywords, arrayKeywordCodec, type UrlSearch } from '../src/search';
-import { useListDetailsBinding, useListModel, useListResult, useListSearch, type ListPage, type ListSearch } from '../src/list/index';
+import { ListDisplayScope, useListDetailsBinding, useListModel, useListResult, useListSearch, type ListPage, type ListSearch } from '../src/list/index';
 
 interface Row {
   readonly id: string;
@@ -16,10 +16,12 @@ interface Row {
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((ok) => {
+  let reject!: (failure: unknown) => void;
+  const promise = new Promise<T>((ok, fail) => {
     resolve = ok;
+    reject = fail;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 const policy = definePolicy({
@@ -238,4 +240,78 @@ it('같은 검색 선언과 확정 조건이어도 대상이 바뀔 때만 작�
   expect(input().text).toBe('');
   expect(search.draft.statuses).toEqual(['PAID']);
   expect(search.resetVersion).toBe(version);
+});
+
+/** 탭마다 검색을 새로 여는 화면. 유지되는 부모가 표시 이력만 이어 준다. */
+function Tab({ kind }: { kind: Kind }) {
+  const [url, setUrl] = useState<UrlSearch>({});
+  const search = useListSearch({ definition: (kind === 'normal' ? normal : deleted) as typeof normal, urlSearch: url, navigate: (next) => setUrl(next) });
+  frame = { ...frame, search };
+  return <Result kind={kind} search={search} />;
+}
+
+function mountTabs(scoped: boolean) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const at = (kind: Kind, area = 'a') => {
+    const tab = <Tab key={kind} kind={kind} />;
+    return (
+      <QueryClientProvider client={client}>
+        <Overlay>{scoped ? <ListDisplayScope key={area}>{tab}</ListDisplayScope> : tab}</Overlay>
+      </QueryClientProvider>
+    );
+  };
+  const view = render(at('normal'));
+  return { go: (kind: Kind, area?: string) => view.rerender(at(kind, area)) };
+}
+
+it('표시 범위 안에서는 검색을 새로 여는 목록으로 바꿔도 첫 진입만 화면 전체를 덮고, 새 목록의 실패 뒤 다시 시도도 덮지 않는다', async () => {
+  const tabs = mountTabs(true);
+  await waitFor(() => expect(requests).toHaveLength(1));
+  expect(overlay).toBe(true);
+  await act(async () => responses.normal[0]!.resolve(rows('1')));
+  await waitFor(() => expect(overlay).toBe(false));
+  act(() => frame.search.patchDraft({ statuses: ['PAID'] }));
+
+  tabs.go('deleted');
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(overlay).toBe(false);
+  // 검색은 이어지지 않는다. 이어지는 것은 표시 이력뿐이다.
+  expect(frame.search.draft.statuses).toEqual([]);
+  expect(result.deleted?.rows).toEqual([]);
+
+  await act(async () => responses.deleted[0]!.reject(new Error('failed')));
+  await waitFor(() => expect(result.deleted?.status.kind).toBe('failed'));
+  const { status } = result.deleted!;
+  if (status.kind !== 'failed') throw new Error('실패 상태가 아니다.');
+  act(() => status.retry());
+  await waitFor(() => expect(requests).toHaveLength(3));
+  expect(result.deleted?.status.kind).toBe('pending');
+  expect(overlay).toBe(false);
+});
+
+it('첫 목록이 표시되기 전에 옮기거나 표시 범위가 새로 열리면 화면 전체를 덮는다', async () => {
+  const tabs = mountTabs(true);
+  await waitFor(() => expect(requests).toHaveLength(1));
+  tabs.go('deleted');
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(overlay).toBe(true);
+  await act(async () => responses.deleted[0]!.resolve(rows('7')));
+  await waitFor(() => expect(overlay).toBe(false));
+
+  // 첫 정상 목록의 응답은 아직 오지 않았다. 새 범위는 앞 범위의 표시 이력을 이어받지 않는다.
+  tabs.go('normal', 'b');
+  await waitFor(() => expect(result.normal?.status.kind).toBe('pending'));
+  expect(overlay).toBe(true);
+  await act(async () => responses.normal[0]!.resolve(rows('1')));
+  await waitFor(() => expect(overlay).toBe(false));
+});
+
+it('표시 범위를 쓰지 않으면 새로 연 목록마다 화면 전체를 덮는다', async () => {
+  const tabs = mountTabs(false);
+  await waitFor(() => expect(requests).toHaveLength(1));
+  await act(async () => responses.normal[0]!.resolve(rows('1')));
+  await waitFor(() => expect(overlay).toBe(false));
+  tabs.go('deleted');
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(overlay).toBe(true);
 });
