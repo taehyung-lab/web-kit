@@ -69,6 +69,8 @@ export interface ListModel<Row = any, D extends object = any> extends ListSearch
     readonly isAllChecked: boolean;
     readonly isMixed: boolean;
     readonly canSelect: (id: string) => boolean;
+    /** 이 페이지에 지금 고를 수 있는 행이 있는가. */
+    readonly canSelectPage: boolean;
     readonly isChecked: (id: string) => boolean;
     readonly toggleRow: (id: string, on: boolean) => void;
     readonly togglePage: (on: boolean) => void;
@@ -435,7 +437,8 @@ export function listViewBinding(model: ListModel) {
   const sort = String(sortKey ?? '');
   return {
     sortKey, sort, order: model.criteria[model.view.order] === 'asc' ? 'asc' as const : 'desc' as const,
-    locked: !model.isCurrent || model.selection.isRunning || model.selection.failure !== undefined,
+    /** 머리글의 전체 선택 잠금. 보이는 행 가운데 고를 수 있는 것이 하나도 없으면 행과 함께 잠근다. */
+    locked: !model.isCurrent || model.selection.isRunning || !model.selection.canSelectPage,
     total: !shown ? 0 : model.isCurrent ? model.total : undefined,
     size: Number(model.criteria[model.view.size]),
     setSize: (value: string) => model.setSize(Number(value)),
