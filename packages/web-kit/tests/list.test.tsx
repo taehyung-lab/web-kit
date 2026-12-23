@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { RequestFailure } from '../src/failure';
 import { defineSearch, type FieldCheck, type SparseSearch } from '../src/search/fields';
 import { useList, type ListPage } from '../src/list/use-list';
-import { useBulkConfirmation } from '../src/list/list-binding';
+import { listViewBinding, useBulkConfirmation } from '../src/list/list-binding';
 import { createLifetime, LifetimeProvider } from '../src/lifetime';
 
 interface Row {
@@ -1255,4 +1255,155 @@ it('결과 불명 뒤에는 그 뒤에 서버에서 받은 행만 고를 수 있
   await flush();
   act(() => latest.selection.toggleRow('2', true));
   expect(latest.selection.selectedIds).toContain('2');
+});
+
+/** 조회 기록을 남긴 채 화면만 새로 연다(다른 화면에 갔다 돌아옴). */
+async function reopen(fetchRows: () => Promise<ListPage<Row>>, staleTime = 0) {
+  const definition = makeDefinition();
+  const first = mount({ definition, initial: {}, fetchRows: async () => page('1', '2') });
+  await flush();
+  first.unmount();
+  client.setDefaultOptions({ queries: { retry: false, staleTime } });
+  const { queryKey, state } = client.getQueryCache().getAll()[0]!;
+  client.setQueryData(queryKey, state.data, { updatedAt: Date.now() - 1_000 });
+  render(
+    <QueryClientProvider client={client}>
+      <Harness definition={definition} initial={{}} fetchRows={fetchRows}
+        renderResult={(model) => {
+          const action = useBulkConfirmation({ model, run: async (ids) => ({ completedIds: ids }) });
+          bulk = action;
+          return null;
+        }} />
+    </QueryClientProvider>,
+  );
+}
+let bulk!: ReturnType<typeof useBulkConfirmation>;
+const pick = (id: string) => {
+  act(() => latest.selection.toggleRow(id, true));
+  return latest.selection.selectedIds.includes(id);
+};
+
+it('다시 연 목록의 받아 둔 행은 보이지만 최신 응답이 성공할 때까지 고를 수 없고, 실패해도 풀리지 않는다', async () => {
+  const answers = [deferred<ListPage<Row>>(), deferred<ListPage<Row>>()];
+  let sent = 0;
+  const fetchRows = vi.fn(() => answers[sent++]!.promise);
+  await reopen(fetchRows);
+  await flush();
+  expect(latest.rows.map((row) => row.id)).toEqual(['1', '2']);
+  expect(latest.isCurrent).toBe(true);
+  expect(latest.selection.canSelect('1')).toBe(false);
+  expect(listViewBinding(latest).locked).toBe(true);
+  expect(pick('1')).toBe(false);
+  const failure = new RequestFailure({ kind: 'server-error', status: 500 });
+  await act(async () => answers[0]!.reject(failure));
+  await flush();
+  expect(latest.status.kind).toBe('rows');
+  expect(latest.failure).toBe(failure);
+  expect(pick('1')).toBe(false);
+  // 스스로 되풀이해 보내지 않고 사용자의 다시 시도를 기다린다.
+  expect(fetchRows).toHaveBeenCalledTimes(1);
+  act(() => latest.refresh());
+  await flush();
+  expect(pick('1')).toBe(false);
+  await act(async () => answers[1]!.resolve(page('1', '3')));
+  await flush();
+  expect(latest.failure).toBeUndefined();
+  expect(listViewBinding(latest).locked).toBe(false);
+  expect(pick('1')).toBe(true);
+  expect(fetchRows).toHaveBeenCalledTimes(2);
+});
+
+it('이미 최신 응답을 받은 화면은 배경 재조회 중이거나 실패해도 선택과 열린 확인창을 지킨다', async () => {
+  const later = deferred<ListPage<Row>>();
+  const fetchRows = vi.fn().mockResolvedValueOnce(page('1', '2')).mockReturnValueOnce(later.promise);
+  await reopen(fetchRows);
+  await flush();
+  expect(pick('1')).toBe(true);
+  act(() => bulk.open());
+  expect(bulk.pending?.ids).toEqual(['1']);
+  act(() => void client.invalidateQueries());
+  await flush();
+  expect(fetchRows).toHaveBeenCalledTimes(2);
+  expect(latest.selection.canSelect('2')).toBe(true);
+  expect(bulk.pending?.ids).toEqual(['1']);
+  await act(async () => later.reject(new RequestFailure({ kind: 'server-error', status: 500 })));
+  await flush();
+  expect(latest.selection.selectedIds).toEqual(['1']);
+  expect(latest.selection.canSelect('2')).toBe(true);
+  expect(bulk.pending?.ids).toEqual(['1']);
+});
+
+it('받아 둔 응답이 아직 유효하면 다시 조회하지 않고 바로 고를 수 있으며, 보는 동안 유효 시간이 지나도 잠기지 않는다', async () => {
+  const fetchRows = vi.fn(async () => page('1', '2'));
+  await reopen(fetchRows, 1_300);
+  await flush();
+  expect(pick('1')).toBe(true);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+  act(() => latest.patchDraft({ q: 'draft' }));
+  expect(latest.selection.selectedIds).toEqual(['1']);
+  expect(latest.selection.canSelect('2')).toBe(true);
+  expect(fetchRows).not.toHaveBeenCalled();
+});
+
+it('다녀온 페이지로 돌아가도 받아 둔 행은 그 페이지의 새 응답 뒤에 고를 수 있다', async () => {
+  const again = deferred<ListPage<Row>>();
+  const fetchRows = vi.fn().mockResolvedValueOnce(page('1')).mockResolvedValueOnce(page('2')).mockReturnValueOnce(again.promise);
+  mount({ definition: makeDefinition(), initial: {}, fetchRows });
+  await flush();
+  act(() => latest.goToPage(2));
+  await flush();
+  expect(pick('2')).toBe(true);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+  act(() => latest.goToPage(1));
+  await flush();
+  expect(latest.rows.map((row) => row.id)).toEqual(['1']);
+  expect(pick('1')).toBe(false);
+  await act(async () => again.resolve(page('1')));
+  await flush();
+  expect(pick('1')).toBe(true);
+  expect(fetchRows).toHaveBeenCalledTimes(3);
+});
+
+it.each(['실패한 채', '응답 전에'])('지난번 조회가 %s 떠났다 돌아와도 최신 조회는 한 번만 보낸다', async (left) => {
+  const waiting = deferred<ListPage<Row>>();
+  await reopen(async () => {
+    if (left === '응답 전에') return waiting.promise;
+    throw new RequestFailure({ kind: 'server-error', status: 500 });
+  });
+  await flush();
+  cleanup();
+  await flush();
+  if (left === '응답 전에') await client.cancelQueries();
+  const fetchRows = vi.fn(async (): Promise<ListPage<Row>> => { throw new RequestFailure({ kind: 'server-error', status: 500 }); });
+  render(
+    <QueryClientProvider client={client}><Harness definition={makeDefinition()} initial={{}} fetchRows={fetchRows} /></QueryClientProvider>,
+  );
+  await flush();
+  expect(latest.status.kind).toBe('rows');
+  expect(pick('1')).toBe(false);
+  expect(fetchRows).toHaveBeenCalledTimes(1);
+});
+
+it('다시 연 목록의 조회가 실패한 뒤 화면을 떠나면 떠나는 화면이 스스로 다시 조회하지 않는다', async () => {
+  const fetchRows = vi.fn(async (): Promise<ListPage<Row>> => { throw new RequestFailure({ kind: 'server-error', status: 500 }); });
+  await reopen(fetchRows);
+  await flush();
+  cleanup();
+  const lifetime = createLifetime({ queryClient: client });
+  render(
+    <QueryClientProvider client={client}>
+      <LifetimeProvider lifetime={lifetime}><Harness definition={makeDefinition()} initial={{}} fetchRows={fetchRows} /></LifetimeProvider>
+    </QueryClientProvider>,
+  );
+  await flush();
+  expect(fetchRows).toHaveBeenCalledTimes(2);
+  act(() => lifetime.leave());
+  await flush();
+  expect(fetchRows).toHaveBeenCalledTimes(2);
+  expect(pick('1')).toBe(false);
+  // 같은 목록이 이어 쓰이면 도착할 때 한 번 다시 받는다.
+  act(() => lifetime.arrive());
+  await flush();
+  expect(fetchRows).toHaveBeenCalledTimes(3);
+  expect(pick('1')).toBe(false);
 });

@@ -143,7 +143,14 @@ export function useListResult<
   // 반영 여부를 모르는 쓰기가 있었다면, 그 뒤에 서버에서 받은 행만 고르고 실행할 수 있다. 그 전에 받아 둔 행(다른 검색의 캐시 포함)은
   // 방문이 바뀌어도 읽기용이다. 실패 안내가 떠 있는 동안은 사용자가 다시 조회하고, 안내가 없으면(방문이 바뀜) 스스로 다시 받는다.
   const [uncertainAt, setUncertainAt] = useState<number>();
-  const trusted = uncertainAt === undefined || query.dataUpdatedAt > uncertainAt;
+  const writeKnown = uncertainAt === undefined || query.dataUpdatedAt > uncertainAt;
+  // 이 조건을 보기 시작하면서 조회가 나가면 받아 둔 행은 보여만 주고, 그 뒤 성공한 응답부터 고른다(실패는 확인이 아니다).
+  // 시작할 때 한 번만 정하므로 보는 동안의 배경 재조회로는 잠그지 않는다. 방문이 바뀐 뒤 다시 받는 일은 실행 수명(lifetime.ts)이 맡는다.
+  const entryKey = hashKey([screenQuery.queryKey, enabled]);
+  const entry = useRef<{ readonly key: string; readonly after: number | undefined }>(undefined);
+  if (entry.current?.key !== entryKey) entry.current = { key: entryKey, after: query.fetchStatus === 'idle' ? undefined : query.dataUpdatedAt };
+  const { after } = entry.current;
+  const trusted = writeKnown && (after === undefined || query.dataUpdatedAt > after);
   const isCurrent = resultCurrent && searchExecution === undefined;
   if (resultCurrent) previous.current = query.data;
   const page = isCurrent ? query.data : previous.current;
@@ -176,14 +183,14 @@ export function useListResult<
   // 결과를 모르는 쓰기는 같은 화면에서 재전송하지 않는다. 명시적 재조회 성공만 이 잠금을 푼다.
   const [actionFailure, setActionFailure] = useState<RequestFailure>();
   const uncertainAction = useRef<RequestFailure | undefined>(undefined);
-  // 결과 불명의 실패 안내(다시 조회 버튼)는 그 방문의 것이라 방문이 바뀌면 지운다. 행을 고를 수 있는지는 위 trusted가 따로 지킨다.
+  // 결과 불명의 실패 안내(다시 조회 버튼)는 그 방문의 것이라 방문이 바뀌면 지운다. 행을 고를 수 있는지는 위 writeKnown이 따로 지킨다.
   const [lockVisit, setLockVisit] = useState(visit);
   if (lockVisit !== visit) {
     setLockVisit(visit);
     uncertainAction.current = undefined;
     setActionFailure(undefined);
   }
-  const awaitingFresh = enabled && !trusted && actionFailure === undefined && !query.isFetching && !query.isError;
+  const awaitingFresh = enabled && !writeKnown && actionFailure === undefined && !query.isFetching && !query.isError;
   useEffect(() => {
     if (awaitingFresh) void query.refetch();
   }, [awaitingFresh, query]);
@@ -336,6 +343,7 @@ export function useListResult<
     selection: {
       selectedIds,
       canSelect: (id: string) => !actionFailure && trusted && allowed.includes(id),
+      canSelectPage: !actionFailure && trusted && allowed.length > 0,
       isChecked: (id: string) => selectedIds.includes(id),
       isAllChecked: allowed.length > 0 && selectedIds.length === allowed.length,
       isMixed: selectedIds.length > 0 && selectedIds.length < allowed.length,
