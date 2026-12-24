@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, queryOptions, useQuery } from '@tanst
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { RequestFailure } from '../src/failure';
+import { FullPageProgressProvider, PageDisplayScope, useFullPageProgressBinding } from '../src/full-page-progress';
 import { useRecord, type RecordState } from '../src/record';
 
 interface Item {
@@ -369,4 +370,83 @@ it('이전 방문에 데이터 없이 실패해도 첫 성공을 요구하면 �
   render(<ConfirmedDetail id={1} fetch={async (id) => ({ id, name: 'A' })} />, { wrapper: wrap(qc) });
   expect(qc.isFetching()).toBe(1);
   await expectShown('toBe', 'ready:A:idle:none');
+});
+
+/** 화면 전체 진행 덮개가 떠 있는지 읽는다. */
+let overlay = false;
+function Overlay({ children }: { readonly children: ReactNode }) {
+  const binding = useFullPageProgressBinding();
+  overlay = binding.open;
+  return <FullPageProgressProvider binding={binding}>{children}</FullPageProgressProvider>;
+}
+
+function PageDetail({ id, fetch }: { readonly id: number; readonly fetch: Fetcher }) {
+  const record = useRecord({ queryKey: ['item', id], queryFn: () => fetch(id) }, id, { progress: 'page' });
+  return (
+    <>
+      <output data-testid="record">{describe(record)}</output>
+      {record.kind === 'failed' && (
+        <button type="button" onClick={record.retry}>
+          retry
+        </button>
+      )}
+    </>
+  );
+}
+
+/** 탭마다 상세를 새로 여는 화면. scope가 같으면 표시 범위가 남는다. */
+function mountTabs(scoped: boolean) {
+  const queryClient = client();
+  const requests: ReturnType<typeof deferred<Item>>[] = [];
+  const fetch = () => {
+    const next = deferred<Item>();
+    requests.push(next);
+    return next.promise;
+  };
+  const at = (id: number, scope = 'a') => {
+    const tab = <PageDetail key={id} id={id} fetch={fetch} />;
+    return (
+      <QueryClientProvider client={queryClient}>
+        <Overlay>{scoped ? <PageDisplayScope key={scope}>{tab}</PageDisplayScope> : tab}</Overlay>
+      </QueryClientProvider>
+    );
+  };
+  const view = render(at(1));
+  return { requests, go: (id: number, scope?: string) => view.rerender(at(id, scope)) };
+}
+
+it('표시 범위 안에서는 첫 상세만 화면 전체를 덮고, 탭으로 연 다음 상세와 그 실패 뒤 다시 시도는 덮지 않는다', async () => {
+  const tabs = mountTabs(true);
+  expect(overlay).toBe(true);
+  await act(async () => tabs.requests[0]!.resolve({ id: 1, name: 'one' }));
+  await expectShown('toBe', 'ready:one:idle:none');
+  expect(overlay).toBe(false);
+
+  tabs.go(2);
+  expect(shown()).toBe('pending');
+  expect(overlay).toBe(false);
+  await act(async () => tabs.requests[1]!.reject(new Error('failed')));
+  await expectShown('toBe', 'failed:other');
+  act(() => screen.getByText('retry').click());
+  await vi.waitFor(() => expect(tabs.requests).toHaveLength(3));
+  expect(overlay).toBe(false);
+});
+
+it('첫 상세가 표시되기 전에 옮기거나 표시 범위가 새로 열리면 화면 전체를 덮는다', async () => {
+  const tabs = mountTabs(true);
+  tabs.go(2);
+  expect(overlay).toBe(true);
+  await act(async () => tabs.requests[1]!.resolve({ id: 2, name: 'two' }));
+  await expectShown('toBe', 'ready:two:idle:none');
+  expect(overlay).toBe(false);
+  tabs.go(3, 'b');
+  expect(overlay).toBe(true);
+});
+
+it('표시 범위가 없으면 상세를 열 때마다 화면 전체를 덮는다', async () => {
+  const tabs = mountTabs(false);
+  await act(async () => tabs.requests[0]!.resolve({ id: 1, name: 'one' }));
+  await expectShown('toBe', 'ready:one:idle:none');
+  tabs.go(2);
+  expect(overlay).toBe(true);
 });

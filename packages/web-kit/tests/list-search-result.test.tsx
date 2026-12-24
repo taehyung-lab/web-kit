@@ -5,10 +5,10 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { afterEach, expect, it } from 'vitest';
-import { FullPageProgressProvider, useFullPageProgressBinding } from '../src/full-page-progress';
+import { FullPageProgressProvider, PageDisplayScope, useFullPageProgressBinding } from '../src/full-page-progress';
 import { connectSearch } from '../src/search/fields';
 import { choices, definePolicy, listSearch, paging, sort, keywords, arrayKeywordCodec, type UrlSearch } from '../src/search';
-import { ListDisplayScope, useListDetailsBinding, useListModel, useListResult, useListSearch, type ListPage, type ListSearch } from '../src/list/index';
+import { useListDetailsBinding, useListModel, useListResult, useListSearch, type ListPage, type ListSearch } from '../src/list/index';
 
 interface Row {
   readonly id: string;
@@ -256,7 +256,7 @@ function mountTabs(scoped: boolean) {
     const tab = <Tab key={kind} kind={kind} />;
     return (
       <QueryClientProvider client={client}>
-        <Overlay>{scoped ? <ListDisplayScope key={area}>{tab}</ListDisplayScope> : tab}</Overlay>
+        <Overlay>{scoped ? <PageDisplayScope key={area}>{tab}</PageDisplayScope> : tab}</Overlay>
       </QueryClientProvider>
     );
   };

@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient, type QueryKey, type UseQuer
 import { useEffect, useRef, useState } from 'react';
 import { isRequestFailure, type RequestFailure } from './failure';
 import { useFullPageProgress } from './full-page-progress';
+import { useDisplayRecord } from './page-display-scope';
 import { PAGE_QUERY_META } from './page-query';
 
 /** 준비됨에만 딸리는 갱신 사실. 갱신 실패는 내용을 지우지 않는다. */
@@ -38,6 +39,7 @@ function failureOf(error: unknown): unknown {
  * 식별이 바뀌면 이전 내용을 보이지 않는다. 식별이 같고 key만 바뀌면 내용을 유지한 채 갱신 중으로 둔다.
  * 숨김 근거는 이 조회의 실패뿐이다. 다른 요청(보조 선택지·저장)의 실패는 여기에 들어오지 않는다.
  * `progress: 'page'`는 이 조회가 페이지 진입 조회라는 선언이다. 보일 내용이 없고 조회 중인 동안 화면 전체 진행 덮개(registry FullPageProgress)를 띄운다.
+ * 표시 범위(PageDisplayScope) 안에서는 앞선 본문(목록·단건)이 표시를 마친 뒤 다시 덮지 않는다.
  * 언어 전환·재조회(내용 있음), 실패·취소·비활성은 덮지 않는다. 대화창 안 조회는 선언하지 않는다.
  * 이 선언이 있는 조회는 본문 조회로 표시되어, 실행 수명(lifetime.ts)이 실패가 난 자리를 page로 앱에 알린다.
  */
@@ -79,17 +81,29 @@ export function useRecord<TQueryFnData, TError = unknown, TData = TQueryFnData, 
   useEffect(() => {
     if (hasData) readyFor.current = { identity };
   }, [hasData, identity]);
-  useFullPageProgress('loading', declaration?.progress === 'page' && (waiting || query.data === undefined) && query.isFetching);
   const retry = () => {
     void query.refetch();
   };
-  // 이전 방문의 오류는 이번 조회의 결과가 아니다.
-  if (waiting && (!query.isFetchedAfterMount || query.isFetching)) return { kind: 'pending' };
-  if (hidesContent(query.error)) return { kind: 'missing', failure: query.error, wasReady: wasReady || hasData };
-  const failure = failureOf(query.error);
-  if (!waiting && query.data !== undefined) return { kind: 'ready', data: query.data, refresh: { refreshing: query.isFetching, failure, retry } };
-  if (failure !== undefined) return { kind: 'failed', failure, retry };
-  return { kind: 'pending' };
+  const state = recordState();
+  // 표시 범위(PageDisplayScope) 아래 본문이 이미 표시를 마쳤으면 이 단건은 화면 진입이 아니다(이 자리의 대기 표시만 보인다).
+  const displayed = useDisplayRecord();
+  const page = declaration?.progress === 'page';
+  useFullPageProgress('loading', page && displayed?.current === undefined && (waiting || query.data === undefined) && query.isFetching);
+  const settled = page && state.kind !== 'pending';
+  useEffect(() => {
+    if (settled && displayed) displayed.current ??= {};
+  }, [settled, displayed]);
+  return state;
+
+  function recordState(): RecordState<TData> {
+    // 이전 방문의 오류는 이번 조회의 결과가 아니다.
+    if (waiting && (!query.isFetchedAfterMount || query.isFetching)) return { kind: 'pending' };
+    if (hidesContent(query.error)) return { kind: 'missing', failure: query.error, wasReady: wasReady || hasData };
+    const failure = failureOf(query.error);
+    if (!waiting && query.data !== undefined) return { kind: 'ready', data: query.data, refresh: { refreshing: query.isFetching, failure, retry } };
+    if (failure !== undefined) return { kind: 'failed', failure, retry };
+    return { kind: 'pending' };
+  }
 }
 
 export { maskText } from './masking';

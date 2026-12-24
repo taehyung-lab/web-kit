@@ -12,7 +12,7 @@ import * as auth from '../src/auth';
 const entries = { core, form, list, dialog, choice, auth, search, progress, lifetime };
 const expected = {
   "lifetime": ["LifetimeProvider", "createLifetime", "useLifetime", "useVisit"],
-  "progress": ["FullPageProgressProvider", "useFullPageProgress", "useFullPageProgressBinding"],
+  "progress": ["FullPageProgressProvider", "PageDisplayScope", "useFullPageProgress", "useFullPageProgressBinding"],
   "search": ["addKeyword", "arrayKeywordCodec", "calendarDate", "choices", "commitFilterSelection", "connectSearch", "dateRange", "definePolicy", "defineSearch", "keywordLimitIssues", "keywords", "listFilterLayout", "listSearch", "nextSort", "normalizeFilterSelection", "paging", "sameSearchValue", "serverChoices", "shiftCalendarDate", "sort", "viewFilterSelection"],
   "auth": ["createAuthChallengeStore", "getAuthTiming", "isAuthCode", "remainingAuthSeconds", "useAuthChallenge"],
   "choice": ["normalizeChoiceValue", "useChoiceBinding"],
@@ -72,7 +72,6 @@ const expected = {
     "writeFormValues"
   ],
   "list": [
-    "ListDisplayScope",
     "ListProvider",
     "activateTableRow",
     "captureListReturn",
