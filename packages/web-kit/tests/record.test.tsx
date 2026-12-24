@@ -126,6 +126,30 @@ it('R3 일시적 재조회 실패는 내용을 유지하고 갱신 실패 사실
   await expectShown('toBe', 'ready:A:idle:network');
 });
 
+it('R3-1 갱신 실패 뒤 다시 시도를 여러 번 불러도 진행 중인 요청 하나에 합류하고, 다시 실패하면 새로 요청한다', async () => {
+  const answers = [deferred<Item>(), deferred<Item>()];
+  const fetch = vi
+    .fn<Fetcher>()
+    .mockResolvedValueOnce({ id: 1, name: '첫값' })
+    .mockRejectedValueOnce(new RequestFailure({ kind: 'network' }))
+    .mockReturnValueOnce(answers[0]!.promise)
+    .mockReturnValueOnce(answers[1]!.promise);
+  render(<Detail id={1} fetch={fetch} />, { wrapper: wrap(client()) });
+  await expectShown('toBe', 'ready:첫값:idle:none');
+  act(() => screen.getByText('refresh').click());
+  await expectShown('toBe', 'ready:첫값:idle:network');
+
+  for (let press = 0; press < 3; press += 1) act(() => screen.getByText('refresh').click());
+  expect(fetch).toHaveBeenCalledTimes(3);
+  await act(async () => answers[0]!.reject(new RequestFailure({ kind: 'network' })));
+  await expectShown('toBe', 'ready:첫값:idle:network');
+
+  act(() => screen.getByText('refresh').click());
+  expect(fetch).toHaveBeenCalledTimes(4);
+  await act(async () => answers[1]!.resolve({ id: 1, name: '새값' }));
+  await expectShown('toBe', 'ready:새값:idle:none');
+});
+
 it('R4 확인된 not-found는 캐시된 내용보다 우선한다', async () => {
   const qc = client();
   qc.setQueryData(['item', 1], { id: 1, name: 'cached' });

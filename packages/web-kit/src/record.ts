@@ -81,8 +81,9 @@ export function useRecord<TQueryFnData, TError = unknown, TData = TQueryFnData, 
   useEffect(() => {
     if (hasData) readyFor.current = { identity };
   }, [hasData, identity]);
+  // 진행 중인 요청이 있으면 그것에 합류한다(취소하고 다시 보내지 않는다).
   const retry = () => {
-    void query.refetch();
+    void query.refetch({ cancelRefetch: false });
   };
   const state = recordState();
   // 표시 범위(PageDisplayScope) 아래 본문이 이미 표시를 마쳤으면 이 단건은 화면 진입이 아니다(이 자리의 대기 표시만 보인다).
