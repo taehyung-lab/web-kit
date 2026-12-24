@@ -9,7 +9,7 @@ import { validateDateRange } from '../date-range';
 import { sameSearchValue, type FullSearch, type SearchDefinition, type SearchField, type UrlSearch } from '../search/fields';
 import { keywordLimitIssues } from '../search/filter-layout';
 import { addKeyword, nextSort, type Keyword } from '../search/interactions';
-import { useDisplayRecord } from './display-scope';
+import { useDisplayRecord } from '../page-display-scope';
 
 type AnyFields = Record<string, SearchField<any>>;
 
@@ -112,7 +112,7 @@ export interface ListSearchConnection<F extends AnyFields> {
   /** 같은 조건 재조회 요청 번호. 결과가 바뀌면(이전 값과 다르면) 재조회한다. 붙기 전의 요청은 새 결과가 어차피 처음 조회하므로 버린다. */
   readonly refreshRequest: number;
   /**
-   * 화면 진입 표시: 이 검색(ListDisplayScope 안이면 그 범위) 아래 결과 하나가 처음 표시(결과·0건·실패)를 마치면 그 결과의 표시 번호를 남긴다.
+   * 화면 진입 표시: 이 검색(PageDisplayScope 안이면 그 범위) 아래 결과 하나가 처음 표시(결과·0건·실패)를 마치면 그 결과의 표시 번호를 남긴다.
    * 다른 결과가 이어 붙으면 그 결과는 진입이 아니라 화면 전체를 덮지 않는다.
    */
   readonly displayedBy: () => object | undefined;
@@ -225,7 +225,8 @@ export function useListSearch<F extends AnyFields, D = FullSearch<F>>(options: L
   const executionLock = useRef(false);
   const [submits, setSubmits] = useState(0);
   const [refreshRequest, setRefreshRequest] = useState(0);
-  const displayed = useDisplayRecord();
+  const own = useRef<object | undefined>(undefined);
+  const displayed = useDisplayRecord() ?? own;
 
   /** 무효 필드만 고쳐 replace 한 번. 배열은 남은 항목으로, 남은 항목이 없거나 단일 값이면 그 필드와 묶음을 기본값으로. 정착한 뒤에만 한다. */
   useEffect(() => {

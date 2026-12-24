@@ -2,6 +2,8 @@
 // registry의 FullPageProgress가 이 등록소를 제공·표시한다. UI를 import하지 않는다(동작 경로가 이 파일만 끌어온다).
 import { createElement, createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
 
+export { PageDisplayScope } from './page-display-scope';
+
 /** 덮개 종류. loading은 페이지 첫 조회, create·edit은 등록·수정 저장, delete는 확인창을 거친 삭제 실행이다. 문구는 프로젝트가 종류별로 준다. */
 export type FullPageProgressKind = 'loading' | 'create' | 'edit' | 'delete';
 

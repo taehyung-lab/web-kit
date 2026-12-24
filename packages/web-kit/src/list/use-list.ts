@@ -311,7 +311,7 @@ export function useListResult<
     status = cancelled ? { kind: 'idle', reason: 'cancelled', resume: refetch } : { kind: 'failed', failure: query.error, retry: refetch };
   else status = { kind: 'pending' };
   // 페이지 진입 조회: 보여 줄 결과가 아직 없고 실제로 받고 있는 동안만 덮는다(이전 결과가 있으면 덮지 않는다).
-  // 같은 검색이나 표시 범위(ListDisplayScope) 아래 다른 결과가 이미 표시를 마쳤으면 이 결과는 화면 진입이 아니다(결과 자리의 진행 표시만 보인다).
+  // 같은 검색이나 표시 범위(PageDisplayScope) 아래 다른 결과가 이미 표시를 마쳤으면 이 결과는 화면 진입이 아니다(결과 자리의 진행 표시만 보인다).
   const enteredBefore = connection.displayedBy();
   const entering = enteredBefore === undefined || enteredBefore === owner;
   useFullPageProgress('loading', options.progress === 'page' && entering && page === undefined && status.kind === 'pending' && (running || query.isFetching));
