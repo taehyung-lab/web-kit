@@ -29,7 +29,7 @@ mock 계정은 `admin` / `password`다. 실제 서버 검증은 별도다. `pack
 | 모양 바꾸기 | `src/styles.css`(shadcn 테마 변수), `src/shared/ui/<부품>.tsx`(shadcn 기본 부품), `src/shared/ui/web-kit/`(키트 배치) |
 | 어떤 공용 기능을 쓸지 판단 | [설치된 소비 안내](node_modules/@boosterlab/web-kit/docs/consuming.md#기능을-골라-쓰기) |
 
-공통 동작을 사용할 때는 해당 기능의 `.agents/skills/web-kit-*`를 읽는다. 사용 기준과 예제가 설치한 패키지 안에 함께 있다. 작업 판단·검증 기준은 `AGENTS.md`, 필요할 때만 쓰는 지도·독립 검토 안내는 `.agents/skills/guide.md`에 있다.
+공통 동작을 사용할 때는 해당 기능의 `.agents/skills/web-kit-*`를 읽는다. 사용 기준과 예제가 설치한 패키지 안에 함께 있다. 작업 판단·검증 기준은 `AGENTS.md`에 있다.
 
 ## 자기 제품으로 바꾸기
 
